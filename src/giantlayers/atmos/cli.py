@@ -1,0 +1,145 @@
+"""Command line interface: ``giantlayers-atmos tables …`` and ``giantlayers-atmos model …``."""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+import time
+
+import numpy as np
+
+
+def _abundances(args, chemistry):
+    """Abundance mixture (log ε, H = 12) from a JSON file, a MARCS model, or GS98,
+    then scaled by [M/H] and [α/M] and individual overrides."""
+    if args.abundances and args.abundances.endswith((".mod", ".mod.gz")):
+        from ..marcs_writer import read_document
+        m = read_document(args.abundances)
+        ab = {e: m.abundances[a["atomic_number"] - 1] for e, a in chemistry.atoms.items()}
+    else:
+        from importlib.resources import files
+        path = args.abundances or files("giantlayers.examples").joinpath("solar-gs98.json")
+        ab = json.load(open(path))
+    alpha_elements = {"O", "Ne", "Mg", "Si", "S", "Ar", "Ca", "Ti"}
+    for e in list(ab):
+        if e in ("H", "He"):
+            continue
+        ab[e] += args.metallicity + (args.alpha if e in alpha_elements else 0.0)
+    for item in args.set or []:
+        e, v = item.split("=")
+        ab[e] = float(v)
+    return ab
+
+
+def build_tables(args):
+    from ..lte_chemistry import Thermochemistry
+    from . import linetables as lt
+    from .hydrogen import build_species_hydrogen
+    from .linelists import read_kurucz_molecular, read_synspec, split_species
+
+    chem = Thermochemistry()
+    ab = _abundances(args, chem)
+    grid = lt.wavelength_grid(resolution=args.resolution)
+    out = Path(args.output)
+    out.mkdir(parents=True, exist_ok=True)
+    keys = ("wavelength", "log_gf", "lower_ev", "gamma_rad", "gamma_stark", "gamma_vdw", "upper_ev")
+    merged = {}
+    for path in args.synspec or []:
+        lines = read_synspec(path)
+        for name, idx in split_species(lines):
+            part = {k: lines[k][idx] for k in keys if lines[k] is not None}
+            merged.setdefault(name, []).append(part)
+    for path in args.kurucz or []:
+        lines = read_kurucz_molecular(path)
+        for name, idx in split_species(lines):
+            part = {k: lines[k][idx] for k in keys if lines[k] is not None}
+            if args.kurucz_replaces:
+                merged[name] = [p for p in merged.get(name, []) if p.get("_kurucz")]
+            part["_kurucz"] = True
+            merged.setdefault(name, []).append(part)
+    for name, parts in sorted(merged.items()):
+        common = set.intersection(*(set(p) for p in parts)) - {"_kurucz"}
+        data = {k: np.concatenate([p[k] for p in parts]) for k in common}
+        t0 = time.time()
+        if name == "H":
+            temps, logp, table, floor = build_species_hydrogen(data, grid, chem, ab, args.vmic)
+        else:
+            temps, logp, table, floor = lt.build_species(data, name, grid, chem, ab, args.vmic)
+        np.savez(out / f"{name}.npz", temps=temps, log_p=logp, log_sigma=table, grid=grid, floor=floor)
+        print(f"{name:6s} {len(data['wavelength']):9d} lines  {time.time() - t0:6.1f} s", flush=True)
+
+
+def compute_model(args):
+    from ..lte_chemistry import Thermochemistry
+    from .export import write_marcs
+    from .model import Atmosphere, Settings, _default_grid
+    from .opacity import Opacity
+
+    chem = Thermochemistry()
+    ab = _abundances(args, chem)
+    op = Opacity(args.tables, ab, chem)
+    spherical = args.mass > 0
+    s = Settings(teff=args.teff, logg=args.logg, mass=args.mass if spherical else 1.0,
+                 spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha)
+    if args.start:
+        from ..marcs_writer import read_document
+        m = read_document(args.start)
+        log_tau = np.array([r[0] for r in m.structure])
+        teff0 = float(m.header[1].split()[0])
+        T = np.array([r[3] for r in m.structure]) * args.teff / teff0
+    else:
+        log_tau = _default_grid()
+        T = template_temperature(log_tau, args.teff)
+    atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
+    atm.iterate(args.iterations, tol_T=args.tolerance)
+    write_marcs(atm, args.output, metallicity=args.metallicity, alpha=args.alpha)
+    print(f"wrote {args.output}")
+
+
+def template_temperature(log_tau, teff):
+    """Starting T(τ_R): a line-blanketed giant template scaled with Teff."""
+    from importlib.resources import files
+    data = np.loadtxt(files("giantlayers.data").joinpath("atmos_template.dat"))
+    return teff * np.interp(log_tau, data[:, 0], data[:, 1])
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="giantlayers-atmos", description=__doc__)
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def mixture(q):
+        q.add_argument("--abundances", help="JSON {element: log eps} or a MARCS .mod (default GS98)")
+        q.add_argument("--metallicity", type=float, default=0.0, help="[M/H] scaling")
+        q.add_argument("--alpha", type=float, default=0.0, help="[alpha/M] enhancement")
+        q.add_argument("--set", action="append", help="override, e.g. C=8.2")
+        q.add_argument("--vmic", type=float, default=2.0, help="microturbulence (km/s)")
+
+    t = sub.add_parser("tables", help="build per-species opacity-sampling cross-section tables")
+    mixture(t)
+    t.add_argument("--synspec", nargs="*", help="Synspec-format line lists (.gz ok)")
+    t.add_argument("--kurucz", nargs="*", help="Kurucz molecular .asc lists")
+    t.add_argument("--kurucz-replaces", action="store_true",
+                   help="Kurucz lists replace Synspec lists of the same molecule")
+    t.add_argument("--resolution", type=float, default=20000.0)
+    t.add_argument("--output", required=True)
+    t.set_defaults(func=build_tables)
+
+    m = sub.add_parser("model", help="compute a model atmosphere")
+    mixture(m)
+    m.add_argument("--teff", type=float, required=True)
+    m.add_argument("--logg", type=float, required=True)
+    m.add_argument("--mass", type=float, default=1.0, help="M_sun; 0 for plane-parallel")
+    m.add_argument("--mlt-alpha", type=float, default=1.5)
+    m.add_argument("--tables", required=True, help="directory of line tables")
+    m.add_argument("--start", help="MARCS .mod whose T(τ) (scaled by Teff) starts the iteration")
+    m.add_argument("--iterations", type=int, default=40)
+    m.add_argument("--tolerance", type=float, default=0.5, help="stop when max |ΔT| < this (K)")
+    m.add_argument("--output", required=True)
+    m.set_defaults(func=compute_model)
+
+    args = p.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

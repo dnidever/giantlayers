@@ -1,0 +1,84 @@
+"""Unit tests for the opacity-sampling atmosphere package (giantlayers.atmos)."""
+
+import math
+
+import numpy as np
+import pytest
+
+
+def test_voigt_matches_faddeeva():
+    from scipy.special import wofz
+    from giantlayers.atmos.linetables import _voigt
+    for a in (1e-4, 1e-2, 0.3, 3.0):
+        for v in (0.0, 0.5, 2.0, 8.0, 50.0):
+            ref = wofz(v + 1j * a).real
+            assert _voigt(a, v) == pytest.approx(ref, rel=2e-3, abs=1e-12)
+
+
+def test_continuum_table_parses():
+    from giantlayers.atmos.continuum import read_jonabs
+    comps = read_jonabs()
+    assert len(comps) == 52
+    assert all(c.values.shape == (len(c.temperatures), len(c.wavelengths)) for c in comps)
+
+
+def test_holtsmark_normalised():
+    from giantlayers.atmos.hydrogen import holtsmark_table
+    lb, lh = holtsmark_table(400)
+    beta = np.exp(lb)
+    total = np.trapezoid(np.exp(lh) * beta, lb) + 2 / 3 * 1.496 * beta[-1]**-1.5
+    assert total == pytest.approx(1.0, rel=0.02)
+
+
+def _gray(teff=5000.0, n=60):
+    sig = 5.670374e-5
+    tau = np.logspace(-5, 2, n)
+    T = (0.75 * teff**4 * (tau + 2 / 3))**0.25
+    B = (sig * T**4 / np.pi)[:, None]
+    return sig, tau, B
+
+
+@pytest.mark.parametrize("eps", [1.0, 0.1])
+def test_plane_parallel_gray_flux(eps):
+    from giantlayers.atmos import transfer as tr
+    sig, tau, B = _gray()
+    chi = np.ones((len(tau), 1))
+    g = tr.plane_parallel_geometry(tau, 6)
+    r = tr.solve(g, chi, np.full_like(chi, eps), B, iterations=4)
+    F = 4 * np.pi * r["H"][:, 0] / (sig * 5000.0**4)
+    assert np.all(np.abs(F - 1) < 0.03)
+
+
+def test_spherical_moment_equation_conserves_flux():
+    """Discrete identity: Δ(r² H) equals the energy source r² χ ε (J − B) Δr."""
+    from giantlayers.atmos import transfer as tr
+    sig, tau, B = _gray()
+    n = len(tau)
+    R, H = 1e12, 2e10
+    r = R - H * np.log(tau)
+    chi = (tau / H)[:, None]
+    eps = np.full((n, 1), 0.5)
+    g = tr.spherical_geometry(r, 8)
+    sol = tr.solve(g, chi, eps, B, iterations=3)
+    J, Hint, q = sol["J"][:, 0], sol["H"][:, 0], sol["q"][:, 0]
+    rm2 = (0.5 * (r[1:] + r[:-1]))**2
+    flux = rm2 * Hint
+    dx = 0.5 * (q[1:] * chi[1:, 0] + q[:-1] * chi[:-1, 0]) * np.abs(np.diff(r))
+    k = np.arange(1, n - 1)
+    source = 0.5 * (dx[k - 1] + dx[k]) * r[k]**2 / q[k] * eps[k, 0] * (J[k] - B[k, 0])
+    assert np.allclose(flux[k] - flux[k - 1], source, rtol=1e-6, atol=1e-8 * np.abs(flux).max())
+
+
+def test_kurucz_molecular_reader(tmp_path):
+    from giantlayers.atmos.linelists import read_kurucz_molecular
+    text = ("  292.5406 -7.204 23.5  9015.108 23.5 -43188.402 607X04 1 23A22F1   12 617\n"
+            "  292.5875 -7.203 23.5  9101.999 23.5 -43269.808 607X04 2 24A22E2   13 617\n")
+    path = tmp_path / "cn.asc"
+    path.write_text(text)
+    d = read_kurucz_molecular(path)
+    assert len(d["wavelength"]) == 2
+    # air → vacuum near 2925 Å adds about 0.86 Å
+    assert d["wavelength"][0] == pytest.approx(2926.26, abs=0.05)
+    # 13C14N line carries the 13C fraction
+    assert d["log_gf"][1] - (-7.203) == pytest.approx(math.log10(0.01107 * 0.99636), abs=1e-3)
+    assert d["lower_ev"][0] == pytest.approx(9015.108 / 8065.544, rel=1e-4)
