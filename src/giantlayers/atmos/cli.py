@@ -99,10 +99,19 @@ def compute_model(args):
 
 
 def template_temperature(log_tau, teff):
-    """Starting T(τ_R): a line-blanketed giant template scaled with Teff."""
+    """Starting T(τ_R): line-blanketed giant templates scaled with Teff.
+
+    Two templates (3500 K and 4500 K) are blended linearly in Teff. Cool,
+    TiO-rich upper layers can have a hot and a cool radiative-equilibrium
+    solution, so the start must already sit on the cool branch.
+    """
     from importlib.resources import files
-    data = np.loadtxt(files("giantlayers.data").joinpath("atmos_template.dat"))
-    return teff * np.interp(log_tau, data[:, 0], data[:, 1])
+    root = files("giantlayers.data")
+    cool = np.loadtxt(root.joinpath("atmos_template_3500.dat"))
+    warm = np.loadtxt(root.joinpath("atmos_template.dat"))
+    w = float(np.clip((teff - 3500.0) / 1000.0, 0.0, 1.0))
+    ratio = (1 - w) * np.interp(log_tau, cool[:, 0], cool[:, 1]) + w * np.interp(log_tau, warm[:, 0], warm[:, 1])
+    return teff * ratio
 
 
 def main(argv=None):

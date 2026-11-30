@@ -44,7 +44,7 @@ giantlayers-atmos model --teff 4000 --logg 1.5 --mass 1 --tables tables \
 * `--mass 0` gives a plane-parallel model.
 * `--abundances` takes a JSON mixture or a MARCS `.mod`, which reuses its abundances; the default is GS98.
 * `--set C=8.2` overrides single elements.
-* The start is a built-in line-blanketed T(τ)/T_eff template; `--start model.mod` uses another model, scaled to the new T_eff.
+* The start is a built-in line-blanketed T(τ)/T_eff template (3500 K and 4500 K templates blended by T_eff); `--start model.mod` uses another model, scaled to the new T_eff.
 * An iteration takes about 30 s with the full grid on four cores, and models converge in 5–10 iterations.
 
 From Python:
@@ -92,9 +92,45 @@ These MARCS models are scaled-solar ([α/M] = 0). The iteration starts from the 
 | 4000 / 1.5 | +0.5 | 17 / 28 K | 15 / 32 K | +0.007 |
 
 
+### Alpha-enhanced and carbon-varied mixtures
+
+Reference models are from the APOGEE MARCS v3 grid (2016, SDSS DR17). In that grid oxygen follows the alpha elements. Each run takes its abundances from the MARCS `.mod` file and starts from the built-in template.
+
+| Model | [M/H] | [α/M] | [C/M] | log τ −4…0: RMS / max ΔT | log τ 0…2: RMS / max ΔT |
+| --- | --- | --- | --- | --- | --- |
+| 4500 / 2.0 | 0 | 0 | 0 | 12 / 22 K | 25 / 38 K |
+| 4500 / 2.0 | 0 | +0.50 | 0 | 16 / 32 K | 23 / 40 K |
+| 4500 / 2.0 | 0 | −0.25 | 0 | 9 / 16 K | 27 / 38 K |
+| 4500 / 2.0 | 0 | 0 | +0.25 | 9 / 15 K | 25 / 37 K |
+| 4500 / 2.0 | 0 | 0 | +0.50 | 11 / 18 K | 25 / 38 K |
+| 4500 / 2.0 | 0 | 0 | −0.50 | 15 / 28 K | 25 / 38 K |
+| 4500 / 2.0 | −1 | +0.25 | 0 | 8 / 14 K | 38 / 45 K |
+| 4500 / 2.0 | −1 | +0.50 | 0 | 8 / 15 K | 36 / 45 K |
+| 4000 / 1.5 | 0 | 0 | 0 | 15 / 30 K | 24 / 54 K |
+| 4000 / 1.5 | 0 | +0.50 | 0 | 19 / 31 K | 21 / 44 K |
+| 4000 / 1.5 | 0 | −0.25 | 0 | 8 / 17 K | 24 / 53 K |
+| 4000 / 1.5 | 0 | 0 | +0.25 | 10 / 22 K | 23 / 52 K |
+| 4000 / 1.5 | 0 | 0 | +0.50 | 6 / 18 K | 23 / 52 K |
+| 4000 / 1.5 | 0 | 0 | −0.50 | 17 / 30 K | 25 / 55 K |
+| 4000 / 1.5 | −1 | +0.25 | 0 | 17 / 46 K | 32 / 48 K |
+| 4000 / 1.5 | −1 | +0.50 | 0 | 17 / 42 K | 31 / 52 K |
+| 3500 / 1.0 | 0 | 0 | 0 | 33 / 39 K | 27 / 61 K |
+| 3500 / 1.0 | 0 | +0.50 | 0 | 45 / 57 K | 22 / 48 K |
+| 3500 / 1.0 | 0 | −0.25 | 0 | 11 / 19 K | 27 / 61 K |
+| 3500 / 1.0 | 0 | 0 | +0.25 | 17 / 31 K | 24 / 57 K |
+| 3500 / 1.0 | 0 | 0 | −0.50 | 40 / 48 K | 28 / 64 K |
+| 3500 / 1.0 | 0 | 0 | +0.50 | does not converge (C/O ≈ 1.7) | 21 / 51 K |
+
+Notes:
+
+* At 4000 / 1.5 with [C/M] = +0.5 the outermost layer is 69 K hotter than MARCS; the rest of the atmosphere agrees.
+* The 3500 / 1.0, [C/M] = +0.5 model is a carbon star. Its upper layers run away because HCN, C₂H₂ and C₃ line opacity is missing. These molecules are in the chemistry but have no line tables yet.
+* The TiO-rich upper layers of cool models can have two radiative-equilibrium solutions, a hot one and a cool one. That is why the start blends 3500 K and 4500 K templates by T_eff. With the 4500 K template alone, 3500 / 1.0 at [α/M] = +0.5 settled on the hot solution and was 185 K RMS off MARCS.
+
 ## Known differences from MARCS
 
 * **Opacity.** κ_Ross at the MARCS structure is 4–8% below MARCS, but within ±5% of Kurucz's ATLAS9 Rosseland tables (−3% at 5000 K, −5% at 7000 K).
   * Sampling is converged to below 1%, and the wing cut and line floor change κ by less than 0.1%, so the difference is in the line data.
   * Raising all line opacity by 15% changes T(τ_R) by only 1–2 K and P_g by about 3%.
+* **Carbon stars.** There are no HCN, C₂H₂ or C₃ line lists yet, so models with C/O > 1 at T_eff ≲ 3500 K are not supported.
 * **Hydrogen lines.** These use a quasi-static approximation. MARCS uses HLINOP-type profiles.
