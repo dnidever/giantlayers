@@ -96,7 +96,21 @@ class Atmosphere:
         return self.cheap.rosseland(T, res["absorption"], res["scattering"]), res["density"]
 
     def hydrostatic(self, sweeps=6, tol=1e-5):
-        """Integrate dPg/dτ = (g(r) − g_rad)/κ_R on the τ_R grid."""
+        """Integrate dPg/dτ = (g(r) − g_rad)/κ_R on the τ_R grid.
+
+        In spherical models P(τ) and r(τ) are coupled: low g in the outer
+        layers lowers P and ρ, which stretches the layers and lowers g
+        further.  Sweeping the two alternately oscillates and diverges at
+        log g ≲ 0.5, so the first call converges the plane-parallel
+        structure, and later radius updates are under-relaxed."""
+        if self.s.spherical and getattr(self, "radius", None) is None:
+            self._flat = True
+            self._hydrostatic(max(sweeps, 10), tol)
+            self._flat = False
+            sweeps = max(sweeps, 40)
+        return self._hydrostatic(sweeps, tol)
+
+    def _hydrostatic(self, sweeps, tol):
         T, tau = self.T, self.tau
         n = len(T)
         P = self.Pg if self.Pg is not None else self.gravity * tau / np.full(n, 1e-2) + 1e-3
@@ -151,24 +165,37 @@ class Atmosphere:
             P = newP
             rho_k = np.exp(np.array([interp(lr, k, math.log(P[k])) for k in range(n)]))
             kap_k = np.exp(np.array([interp(lk, k, math.log(P[k])) for k in range(n)]))
+            r_old = getattr(self, "radius", None)
             self._update_radius(kap_k, rho_k)
+            if r_old is not None and self.radius is not None:
+                change = max(change, float(np.max(np.abs(np.log(self.radius / r_old)))))
             if change < tol and sweep > 0:
                 break
         self.Pg = P
         return change
 
     def local_gravity(self):
-        if not self.s.spherical or getattr(self, "radius", None) is None:
+        if not self.s.spherical or getattr(self, "radius", None) is None or getattr(self, "_flat", False):
             return np.full(len(self.T), self.gravity)
         return self.gravity * (self.radius_ref / self.radius)**2
 
-    def _update_radius(self, kappa, rho):
-        """r(τ) from dr = −dτ/(κρ), anchored at r(τ_R = 1) = R (or z(τ=1) = 0)."""
+    def _update_radius(self, kappa, rho, relax=0.3):
+        """r(τ) from dr = −dτ/(κρ), anchored at r(τ_R = 1) = R (or z(τ=1) = 0).
+
+        In spherical models the new depth scale is mixed with the old one
+        (factor relax) to keep the P–r coupling from oscillating."""
         tau = self.tau
         inv = 1.0 / (kappa * rho)
         dz = np.concatenate([[0.0], np.cumsum(0.5 * (inv[1:] + inv[:-1]) * np.diff(tau))])
         z1 = np.interp(0.0, self.log_tau, dz)
         depth = dz - z1   # positive inward, 0 at τ_R = 1
+        old = getattr(self, "depth", None)
+        if (self.s.spherical and old is not None and len(old) == len(depth)
+                and not getattr(self, "_flat", False)):
+            depth = old + relax * (depth - old)
+        if self.s.spherical:
+            # keep r > 0 and the outer extension bounded (g ≥ g_ref/16)
+            depth = np.clip(depth, -3.0 * self.radius_ref, 0.9 * self.radius_ref)
         self.depth = depth
         if self.s.spherical:
             self.radius = self.radius_ref - depth
@@ -302,10 +329,18 @@ class Atmosphere:
         fconv = Hc / Ht
         tau_if = np.sqrt(self.tau[1:] * self.tau[:-1])
         k0 = int(np.searchsorted(self.tau, self.s.re_switch_tau))
-        conv_start = np.flatnonzero(fconv > 1e-3)
+        # convective blips in the outermost layers (τ < 10⁻³) are ignored
+        conv_start = np.flatnonzero((fconv > 1e-3) & (tau_if >= 1e-3))
         if len(conv_start):
             k0 = min(k0, int(conv_start[0]))
         k0 = max(k0, 1)
+        # A weak convective layer high up can switch on and off between
+        # iterations; moving the RE/flux split with it makes the Newton
+        # step cycle.  Let the split move only upward.
+        prev_k0 = getattr(self, "_k0_prev", None)
+        if prev_k0 is not None:
+            k0 = min(k0, prev_k0)
+        self._k0_prev = k0
         A = np.zeros((n, n))
         b = np.zeros(n)
         for k in range(k0):
@@ -370,6 +405,13 @@ class Atmosphere:
             limited = lim * np.tanh(dT / lim)
             scale = float(np.min(np.where(np.abs(dT) > 0, np.abs(limited) / np.maximum(np.abs(dT), 1e-30), 1.0)))
             dT = limited
+        elif self.s.limiter == "hybrid":
+            # global scaling, but never below 0.3: a few layers asking for
+            # huge steps (often the top layers in the first iterations)
+            # would otherwise freeze the whole model; those layers are
+            # clipped individually instead.
+            scale = max(0.3, min(1.0, float(np.min(lim / np.maximum(np.abs(dT), 1e-30)))))
+            dT = lim * np.tanh(dT * scale / lim)
         else:
             # global scaling keeps the Newton direction
             scale = min(1.0, float(np.min(lim / np.maximum(np.abs(dT), 1e-30))))
@@ -510,6 +552,26 @@ class Atmosphere:
         # damp: at most a factor 1.5 change of the gradient per iteration
         return float(np.clip(new, nab / 1.5, nab * 1.5))
 
+    def _oscillation_damping(self, dT, floor=0.1):
+        """Per-layer under-relaxation of corrections that flip sign.
+
+        Strongly non-linear layers (the top layers of warm low-gravity
+        models, for example) can make the Newton step overshoot and
+        alternate.  A layer whose correction changes sign is damped by half,
+        and the factor recovers by 1.5 per iteration while the sign holds."""
+        n = len(dT)
+        prev = getattr(self, "_dT_prev", None)
+        w = getattr(self, "_layer_relax", None)
+        if prev is None or len(prev) != n:
+            w = np.ones(n)
+        else:
+            flip = (dT * prev < 0) & (np.abs(dT) > 0.5)
+            w = np.where(flip, np.maximum(0.5 * w, floor), np.minimum(1.5 * w, 1.0))
+        self._layer_relax = w
+        dT = dT * w
+        self._dT_prev = dT
+        return dT
+
     # --------------------------------------------------------------- driver
     def iterate(self, n_iter=20, tol_T=0.5, verbose=True, formal_iterations=2):
         import time
@@ -520,6 +582,7 @@ class Atmosphere:
             self.radiation(formal_iterations)
             self.convection()
             dT = self.correction()
+            dT = self._oscillation_damping(dT)
             self.T = self.T + dT
             self.T = np.maximum(self.T, 1000.0)
             self.hydrostatic()
@@ -538,7 +601,7 @@ class Atmosphere:
                 kmax = int(np.argmax(np.abs(dT)))
                 print(f"it {it:2d} max|dT| {info['max_dT']:7.2f} K at k={kmax}  flux err {info['flux_err']:.2e}  "
                       f"RE err {info['re_err']:.2e}  damp {info['scale']:.2f}  {info['seconds']:.0f}s  "
-                      f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}",
+                      f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}  k0 {L['k0']} kc {self._kc}",
                       flush=True)
             if info["max_dT"] < tol_T:
                 break
@@ -557,10 +620,14 @@ class Atmosphere:
             setattr(self, name, np.interp(log_tau, self.log_tau, getattr(self, name)))
         if self.Pg is not None:
             self.Pg = np.exp(np.interp(log_tau, self.log_tau, np.log(self.Pg)))
+        if getattr(self, "depth", None) is not None:
+            self.depth = np.interp(log_tau, self.log_tau, self.depth)
+            self.radius = self.radius_ref - self.depth if self.s.spherical else None
+        else:
+            self.radius = None
         self.log_tau = log_tau
         self.tau = 10**log_tau
         self.feddington = self.hsurf = None
-        self.radius = None
         self.hydrostatic(sweeps=10)
         self.radiation(formal_iterations)
         self.hydrostatic()
