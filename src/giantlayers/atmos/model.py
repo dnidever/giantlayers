@@ -51,7 +51,15 @@ class Settings:
     max_dlnT: float = 0.05
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
-    top_optical_depth: bool = True    # material above the top layer (τ_λ = τ_R χ_λ/χ_R)
+    top_optical_depth: bool = True
+    gradient_min_tau: float = 1.0     # shallowest interface handled by gradient rows
+    fconv_threshold: float = 1e-3     # convective flux fraction that starts the deep treatment
+    deep_start: str = "convective"    # "convective" or "tau" (see Atmosphere._gradient_start)
+    gradient_relax: float = 0.7       # under-relaxation of the target gradient
+    secant: bool = False              # secant update of the target gradient
+    deep_integration: bool = True     # integrate T and P inward in the convective zone
+    relax: float = 1.0                # factor applied to the Newton ΔT
+    limiter: str = "global"           # "global" (scale the whole step) or "layer"    # material above the top layer (τ_λ = τ_R χ_λ/χ_R)
     n_mu: int = 8
 
 
@@ -312,35 +320,160 @@ class Atmosphere:
         kc = self._gradient_start(Ht)
         lnP = np.log(self.Pg + self.prad)
         lnT = np.log(self.T)
-        for k in range(max(kc, k0), n):
+        prev = getattr(self, "_secant", None)
+        self._secant = (cv["nabla"].copy(), Htot / Ht)
+        self._kc = kc
+        if self.s.deep_integration and kc < n:
+            # Diffusion-to-transfer flux ratio at each interface, used by
+            # the inward integration of the convective zone.
+            g = self.local_gravity()
+            Pt = self.Pg + self.prad
+            kr = rt["kr"]
+            self._diff_ratio = np.ones(n - 1)
+            for i in range(n - 1):
+                hd = self._diffusion_h(math.sqrt(self.T[i] * self.T[i + 1]), math.sqrt(g[i] * g[i + 1]),
+                                       math.sqrt(kr[i] * kr[i + 1]), math.sqrt(Pt[i] * Pt[i + 1]),
+                                       cv["nabla"][i])
+                if hd > 0 and rt["F"][i] > 0:
+                    self._diff_ratio[i] = rt["F"][i] / hd
+            for k in range(kc, n):
+                A[k] = 0.0
+                A[k, k] = 1.0 / self.T[k]
+                A[k, k - 1] = -1.0 / self.T[k - 1]
+                b[k] = 0.0
+        for k in range(kc, n) if not self.s.deep_integration else ():
             i = k - 1
             target = self._target_gradient(i, Ht[i])
+            if target is not None and prev is not None and self.s.secant:
+                # Secant on the realised total flux vs ∇ from the previous iteration.
+                dn = cv["nabla"][i] - prev[0][i]
+                df = Htot[i] / Ht[i] - prev[1][i]
+                if abs(dn) > 1e-4 * cv["nabla"][i] and df / dn > 0:
+                    nab = cv["nabla"][i]
+                    sec = nab + (1 - Htot[i] / Ht[i]) / (df / dn)
+                    target = float(np.clip(sec, nab / 1.5, nab * 1.5))
             if target is None:
                 continue
+            target = cv["nabla"][i] + self.s.gradient_relax * (target - cv["nabla"][i])
             A[k] = 0.0
             A[k, k] = 1.0 / self.T[k]
             A[k, k - 1] = -1.0 / self.T[k - 1]
             b[k] = target * (lnP[k] - lnP[k - 1]) - (lnT[k] - lnT[k - 1])
-        dT = np.linalg.solve(A, b)
+        dT = self.s.relax * np.linalg.solve(A, b)
         lim = self.s.max_dlnT * self.T
-        scale = min(1.0, float(np.min(lim / np.maximum(np.abs(dT), 1e-30))))
+        if self.s.limiter == "layer":
+            # per-layer soft limiter
+            limited = lim * np.tanh(dT / lim)
+            scale = float(np.min(np.where(np.abs(dT) > 0, np.abs(limited) / np.maximum(np.abs(dT), 1e-30), 1.0)))
+            dT = limited
+        else:
+            # global scaling keeps the Newton direction
+            scale = min(1.0, float(np.min(lim / np.maximum(np.abs(dT), 1e-30))))
+            dT = dT * scale
         self.last = dict(ferr=ferr, fconv=fconv, k0=k0, re=rt["RE"] / rt["norm"], dT=dT,
                          scale=scale, tau_if=tau_if)
-        return dT * scale
+        return dT
+
+    @staticmethod
+    def _diffusion_h(T, g, kappa, Ptot, nabla):
+        """Eddington flux of radiative diffusion for gradient ∇ (per unit ∇ scaling)."""
+        return 4 * SIGMA * T**4 * g * nabla / (3 * math.pi * kappa * Ptot)
+
+    def integrate_deep(self, kc, inner_iterations=12):
+        """March T and P inward from layer kc − 1 through the convective zone.
+
+        At each interface ∇ solves  c·H_diff(∇) + F_conv(∇)/4π = H_target,
+        where c is the transfer/diffusion flux ratio of the last radiation
+        solution, and T_k = T_{k−1} (P_k/P_{k−1})^∇ is integrated together
+        with hydrostatic equilibrium."""
+        n = len(self.T)
+        if kc >= n:
+            return
+        T, P, tau = self.T, self.Pg, self.tau
+        g = self.local_gravity()
+        Ht = self.flux_target()
+        prad = self.prad
+        kap = np.empty(n)
+        rho = np.empty(n)
+
+        def kappa_at(t, p, k):
+            kr, rh = self._kappa_coarse(np.array([t]), np.array([p]))
+            return kr[0] * self.kappa_correction[k], rh[0]
+
+        kap[kc - 1], rho[kc - 1] = kappa_at(T[kc - 1], P[kc - 1], kc - 1)
+        self._deep_pred = {}
+        for k in range(kc, n):
+            i = k - 1
+            tk, pk = T[k], P[k]
+            geff_prev = max(g[i] - self.grad[i], 0.05 * g[i])
+            geff = max(g[k] - self.grad[k], 0.05 * g[k])
+            c = self._diff_ratio[i] if hasattr(self, "_diff_ratio") else 1.0
+            for _ in range(inner_iterations):
+                kk, rk = kappa_at(tk, pk, k)
+                p_new = P[i] + (tau[k] - tau[i]) * 0.5 * (geff_prev / kap[i] + geff / kk)
+                ti = math.sqrt(T[i] * tk)
+                pgi = math.sqrt(P[i] * p_new)
+                pti = math.sqrt((P[i] + prad[i]) * (p_new + prad[k]))
+                ki = math.sqrt(kap[i] * kk)
+                gi = math.sqrt(g[i] * g[k])
+                try:
+                    rho_i, cp, q, ad = self.enthalpy.derivatives(min(ti, 9990.0), pgi, self.abundances,
+                                                                 include_radiation=True)
+                except ValueError:
+                    rho_i, cp, q, ad = None, None, None, None
+
+                def total(x):
+                    h = c * self._diffusion_h(ti, gi, ki, pti, x)
+                    if rho_i is not None:
+                        h += henyey_flux(ti, pti, rho_i, gi, ki, x, cp, q, ad, alpha=self.s.alpha,
+                                         y=self.s.y, nu=self.s.nu)[0] / (4 * math.pi)
+                    return h - Ht[i]
+
+                lo, hi = 1e-4, 30.0
+                if total(hi) < 0:
+                    nab = hi
+                else:
+                    for _ in range(60):
+                        mid = math.sqrt(lo * hi)
+                        if total(mid) > 0:
+                            hi = mid
+                        else:
+                            lo = mid
+                    nab = math.sqrt(lo * hi)
+                t_new = T[i] * math.exp(nab * math.log((p_new + prad[k]) / (P[i] + prad[i])))
+                done = abs(t_new / tk - 1) < 1e-6 and abs(p_new / pk - 1) < 1e-6
+                tk = 0.5 * (tk + t_new)
+                pk = 0.5 * (pk + p_new)
+                if done:
+                    break
+            T[k], P[k] = tk, pk
+            kap[k], rho[k] = kappa_at(tk, pk, k)
+            self._deep_pred[i] = (nab, c, c * self._diffusion_h(ti, gi, ki, pti, nab) / Ht[i],
+                                  total(nab) / Ht[i] + 1)
 
     def _gradient_start(self, Ht):
-        """First layer index of the region handled by gradient rows."""
-        cv = self.conv
+        """First layer handled by the inward integration of the convection zone.
+
+        Mode "tau": below the first interface deeper than gradient_min_tau.
+        Mode "convective": below the first interface (τ ≥ gradient_min_tau)
+        carrying more than fconv_threshold of the flux; the choice is frozen
+        once made so the split between Newton rows and the integration does
+        not move between iterations."""
         n = len(self.T)
+        if self.s.deep_start == "convective":
+            if getattr(self, "_kc_frozen", None) is not None:
+                return self._kc_frozen
+            cv = self.conv
+            for i in range(n - 1):
+                if self.tau[i] < self.s.gradient_min_tau or cv["params"][i] is None:
+                    continue
+                if cv["F"][i] / (4 * math.pi) > self.s.fconv_threshold * Ht[i]:
+                    self._kc_count = getattr(self, "_kc_count", 0) + 1
+                    if self._kc_count >= 2:
+                        self._kc_frozen = i + 1
+                    return i + 1
         for i in range(n - 1):
-            if self.tau[i] < 1.0 or cv["params"][i] is None:
-                continue
-            frad = self.rt["F"][i]
-            nab = cv["nabla"][i]
-            if nab <= 0 or frad <= 0:
-                continue
-            nabla_rad = nab * Ht[i] / frad
-            if nabla_rad > cv["nabla_ad"][i] or cv["F"][i] > 0:
+            if self.tau[i] >= self.s.gradient_min_tau and self.conv["params"][i] is not None:
                 return i + 1
         return n
 
@@ -386,6 +519,11 @@ class Atmosphere:
             self.T = self.T + dT
             self.T = np.maximum(self.T, 1000.0)
             self.hydrostatic()
+            if self.s.deep_integration and self._kc < len(self.T):
+                T_before = self.T.copy()
+                self.integrate_deep(self._kc)
+                self.hydrostatic()
+                dT = dT + (self.T - T_before)
             L = self.last
             info = dict(iteration=it, max_dT=float(np.max(np.abs(dT))),
                         flux_err=float(np.max(np.abs(L["ferr"][L["k0"]:]))) if L["k0"] < len(L["ferr"]) else 0.0,
