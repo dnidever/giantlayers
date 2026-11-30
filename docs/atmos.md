@@ -8,7 +8,7 @@ It is independent of the older knot-fitting solver (`giantlayers` command), and 
 
 | Part | Treatment |
 | --- | --- |
-| Chemistry | `lte_chemistry.Thermochemistry`: neutral and singly ionized atoms, H⁻ and 24 molecules (CO, H₂O, TiO, CN, HCN, C₂H₂, C₃, …) |
+| Chemistry | `lte_chemistry.Thermochemistry`: neutral and singly ionized atoms, H⁻ and 29 molecules (CO, H₂O, TiO, VO, CN, AlO, CrH, HCN, C₂H₂, C₃, …) |
 | Continuum | The MARCS/Turbospectrum continuum package: the `jonabs` tables with the DETABS weighting (H, H⁻, He⁻, H₂⁺, metal bound-free and free-free), Borysow CIA (H₂–H₂, H₂–He, H₂–H, H–He), and Thomson plus Rayleigh scattering by H, H₂ and He. It agrees with Turbospectrum's `babsma` to about 1% through the photosphere. |
 | Lines | Opacity sampling on a log-λ grid (R = 20 000, 1250 Å–20 µm, 101 505 points). Per-species cross-section tables σ(λ; T, P) are weighted with the chemical-equilibrium number densities, so any abundance mixture can be used without rebuilding tables. |
 | Line profiles | Voigt (Humlíček W4). Damping is radiative, quadratic Stark ∝ T^{1/6}, and van der Waals (ABO when available, otherwise Unsöld-type ∝ T^{0.3}). Autoionizing lines (E_up above the ionization limit) are dropped; wings are cut at 2% of λ. |
