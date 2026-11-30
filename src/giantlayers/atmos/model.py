@@ -52,9 +52,9 @@ class Settings:
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
-    gradient_min_tau: float = 1.0     # shallowest interface handled by gradient rows
+    gradient_min_tau: float = 3.0     # shallowest interface handled by gradient rows
     fconv_threshold: float = 1e-3     # convective flux fraction that starts the deep treatment
-    deep_start: str = "convective"    # "convective" or "tau" (see Atmosphere._gradient_start)
+    deep_start: str = "tau"           # "convective" or "tau" (see Atmosphere._gradient_start)
     gradient_relax: float = 0.7       # under-relaxation of the target gradient
     secant: bool = False              # secant update of the target gradient
     deep_integration: bool = True     # integrate T and P inward in the convective zone
@@ -211,7 +211,11 @@ class Atmosphere:
         self.feddington, self.hsurf = sol["f"], sol["h"]
         w = self.op.weights
         dkappa = (res2["absorption"] - absn) / dT[:, None]
-        dlnchi = (np.log(chi2) - np.log(chi)) / dT[:, None]
+        # On the fixed τ_R grid the optical-depth steps scale with χ_λ/χ_R,
+        # not with χ_λ: a hotter layer is also geometrically thinner.
+        chiR = kr_full * rho
+        chiR2 = self.op.rosseland(T + dT, res2["absorption"], res2["scattering"]) * res2["density"]
+        dlnchi = (np.log(chi2) - np.log(chi) - (np.log(chiR2) - np.log(chiR))[:, None]) / dT[:, None]
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical)
         # radiative acceleration and pressure
