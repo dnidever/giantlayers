@@ -53,13 +53,13 @@ class Settings:
     core_rays: int = 12
     top_optical_depth: bool = True
     gradient_min_tau: float = 3.0     # shallowest interface handled by gradient rows
-    fconv_threshold: float = 1e-3     # convective flux fraction that starts the deep treatment
-    deep_start: str = "tau"           # "convective" or "tau" (see Atmosphere._gradient_start)
+    fconv_threshold: float = 0.3      # convective flux fraction that starts the deep treatment
+    deep_start: str = "convective"    # "convective" or "tau" (see Atmosphere._gradient_start)
     gradient_relax: float = 0.7       # under-relaxation of the target gradient
     secant: bool = False              # secant update of the target gradient
     deep_integration: bool = True     # integrate T and P inward in the convective zone
     relax: float = 1.0                # factor applied to the Newton ΔT
-    limiter: str = "global"           # "global" (scale the whole step) or "layer"    # material above the top layer (τ_λ = τ_R χ_λ/χ_R)
+    limiter: str = "hybrid"           # "global" (scale the whole step), "layer" or "hybrid"    # material above the top layer (τ_λ = τ_R χ_λ/χ_R)
     n_mu: int = 8
 
 
@@ -399,6 +399,7 @@ class Atmosphere:
             A[k, k - 1] = -1.0 / self.T[k - 1]
             b[k] = target * (lnP[k] - lnP[k - 1]) - (lnT[k] - lnT[k - 1])
         dT = self.s.relax * np.linalg.solve(A, b)
+        self._raw_dT = dT.copy()
         lim = self.s.max_dlnT * self.T
         if self.s.limiter == "layer":
             # per-layer soft limiter
@@ -595,15 +596,18 @@ class Atmosphere:
             info = dict(iteration=it, max_dT=float(np.max(np.abs(dT))),
                         flux_err=float(np.max(np.abs(L["ferr"][L["k0"]:]))) if L["k0"] < len(L["ferr"]) else 0.0,
                         re_err=float(np.max(np.abs(L["re"][:L["k0"]]))), scale=L["scale"],
+                        max_dT_undamped=float(np.max(np.abs(self._raw_dT[:self._kc]))) if self._kc > 0 else 0.0,
                         seconds=time.time() - t0)
             self.history.append(info)
             if verbose:
                 kmax = int(np.argmax(np.abs(dT)))
                 print(f"it {it:2d} max|dT| {info['max_dT']:7.2f} K at k={kmax}  flux err {info['flux_err']:.2e}  "
-                      f"RE err {info['re_err']:.2e}  damp {info['scale']:.2f}  {info['seconds']:.0f}s  "
+                      f"RE err {info['re_err']:.2e}  undamped {info['max_dT_undamped']:.2f} K  damp {info['scale']:.2f}  {info['seconds']:.0f}s  "
                       f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}  k0 {L['k0']} kc {self._kc}",
                       flush=True)
-            if info["max_dT"] < tol_T:
+            # Converged only if the undamped Newton step is small too, so
+            # that damping cannot make a stalled model look converged.
+            if info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T:
                 break
         # final consistent state (diagnostics only; T is not changed)
         self.radiation(formal_iterations)

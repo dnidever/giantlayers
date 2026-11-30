@@ -172,11 +172,11 @@ def main(argv=None):
                    help="log τ spacing below log τ = 0.5 during the iteration (0: MARCS grid)")
     m.add_argument("--native-grid", action="store_true",
                    help="write the computation grid instead of resampling onto the MARCS grid")
-    m.add_argument("--limiter", default="global", choices=["global", "layer", "hybrid"],
+    m.add_argument("--limiter", default="hybrid", choices=["global", "layer", "hybrid"],
                    help="step limiter for the Newton correction")
-    m.add_argument("--deep-start", default="tau", choices=["tau", "convective"],
+    m.add_argument("--deep-start", default="convective", choices=["tau", "convective"],
                    help="where the inward integration of the convection zone starts")
-    m.add_argument("--fconv-threshold", type=float, default=1e-3,
+    m.add_argument("--fconv-threshold", type=float, default=0.3,
                    help="convective flux fraction that starts it (with --deep-start convective)")
     m.add_argument("--output", required=True)
     m.set_defaults(func=compute_model)
