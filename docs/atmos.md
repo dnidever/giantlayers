@@ -8,7 +8,7 @@ It is independent of the older knot-fitting solver (`giantlayers` command), and 
 
 | Part | Treatment |
 | --- | --- |
-| Chemistry | `lte_chemistry.Thermochemistry`: neutral and singly ionized atoms, H⁻ and 23 molecules (CO, H₂O, TiO, CN, …) |
+| Chemistry | `lte_chemistry.Thermochemistry`: neutral and singly ionized atoms, H⁻ and 24 molecules (CO, H₂O, TiO, CN, HCN, C₂H₂, C₃, …) |
 | Continuum | The MARCS/Turbospectrum continuum package: the `jonabs` tables with the DETABS weighting (H, H⁻, He⁻, H₂⁺, metal bound-free and free-free), Borysow CIA (H₂–H₂, H₂–He, H₂–H, H–He), and Thomson plus Rayleigh scattering by H, H₂ and He. It agrees with Turbospectrum's `babsma` to about 1% through the photosphere. |
 | Lines | Opacity sampling on a log-λ grid (R = 20 000, 1250 Å–20 µm, 101 505 points). Per-species cross-section tables σ(λ; T, P) are weighted with the chemical-equilibrium number densities, so any abundance mixture can be used without rebuilding tables. |
 | Line profiles | Voigt (Humlíček W4). Damping is radiative, quadratic Stark ∝ T^{1/6}, and van der Waals (ABO when available, otherwise Unsöld-type ∝ T^{0.3}). Autoionizing lines (E_up above the ionization limit) are dropped; wings are cut at 2% of λ. |
@@ -24,11 +24,19 @@ Build the tables once for a microturbulence; they are reused for every model and
 
 ```sh
 giantlayers-atmos tables --output tables \
-  --synspec gfATO.19.gz gfMOLsun.20.gz gfTiO.20.gz H2O-8.20.gz \
+  --synspec gfATO.19.gz gfMOLsun.20.gz gfTiO.20.gz \
   --kurucz cnax.asc cnbx.asc coax.asc coxx.asc chax.asc chbx.asc chcx.asc ohnew.asc nh.asc \
            mgh.asc sihnew.asc sioxx.asc c2ax.asc c2ba.asc c2da.asc c2ea.asc \
-  --kurucz-replaces
+  --kurucz-replaces \
+  --exomol-xsec H2O=1H2-16O__POKAZATEL__R15000_0.3-50mu.xsec.TauREx.h5 \
+                HCN=1H-12C-14N__Harris.R15000_0.3-50mu.xsec.TauREx.h5 \
+                C2H2=12C2-1H2__aCeTY.R15000_0.3-50mu.xsec.TauREx.h5 \
+                C3=12C3__AtLast.R15000_0.3-50mu.xsec.TauREx.h5
 ```
+
+The `--exomol-xsec` files are ExoMol's precomputed cross-sections (www.exomol.com, "opacity" data type, TauREx format, R = 15 000 over 0.3–50 µm, 100–3400 K). They are interpolated onto the sampling grid at P = 10^2.5 dyn cm⁻²; outside 100–3400 K the nearest temperature is used. They are used where a line list is too large to handle directly (C₂H₂ and C₃ have 4–5 billion transitions) and for H₂O. The Synspec `H2O-8` list leaves out the weak lines, and on a 3200 K giant the full POKAZATEL list raises κ_Ross in the upper layers by about 15%.
+
+The tables cover 1200–11 000 K (23 temperatures, equally spaced in θ = 5040/T).
 
 The H₂O and TiO Synspec lists are in vacuum wavelengths; all others are converted from air. Kurucz log gf values are scaled by solar isotopic fractions. Expect about 1.7 GB of tables and roughly 15 minutes on four cores.
 
@@ -44,7 +52,7 @@ giantlayers-atmos model --teff 4000 --logg 1.5 --mass 1 --tables tables \
 * `--mass 0` gives a plane-parallel model.
 * `--abundances` takes a JSON mixture or a MARCS `.mod`, which reuses its abundances; the default is GS98.
 * `--set C=8.2` overrides single elements.
-* The start is a built-in line-blanketed T(τ)/T_eff template (3500 K and 4500 K templates blended by T_eff); `--start model.mod` uses another model, scaled to the new T_eff.
+* The start is a built-in line-blanketed T(τ)/T_eff template (3000, 3500 and 4500 K templates blended by T_eff, and a carbon-star template when C/O > 1); `--start model.mod` uses another model, scaled to the new T_eff.
 * An iteration takes about 30 s with the full grid on four cores, and models converge in 5–10 iterations.
 
 From Python:
@@ -119,18 +127,35 @@ Reference models are from the APOGEE MARCS v3 grid (2016, SDSS DR17). In that gr
 | 3500 / 1.0 | 0 | −0.25 | 0 | 11 / 19 K | 27 / 61 K |
 | 3500 / 1.0 | 0 | 0 | +0.25 | 17 / 31 K | 24 / 57 K |
 | 3500 / 1.0 | 0 | 0 | −0.50 | 40 / 48 K | 28 / 64 K |
-| 3500 / 1.0 | 0 | 0 | +0.50 | does not converge (C/O ≈ 1.7) | 21 / 51 K |
+| 3500 / 1.0 | 0 | 0 | +0.50 | 144 / 362 K (carbon star; see below) | 20 / 50 K |
 
 Notes:
 
 * At 4000 / 1.5 with [C/M] = +0.5 the outermost layer is 69 K hotter than MARCS; the rest of the atmosphere agrees.
-* The 3500 / 1.0, [C/M] = +0.5 model is a carbon star. Its upper layers run away because HCN, C₂H₂ and C₃ line opacity is missing. These molecules are in the chemistry but have no line tables yet.
+* The 3500 / 1.0, [C/M] = +0.5 model is a carbon star; see below.
 * The TiO-rich upper layers of cool models can have two radiative-equilibrium solutions, a hot one and a cool one. That is why the start blends 3500 K and 4500 K templates by T_eff. With the 4500 K template alone, 3500 / 1.0 at [α/M] = +0.5 settled on the hot solution and was 185 K RMS off MARCS.
+
+### Cooler giants
+
+APOGEE MARCS v3 reference models, solar mixture, with the ExoMol POKAZATEL H₂O tables and a start from the built-in template:
+
+| Model | log τ −4…0: RMS / max ΔT | log τ 0…2: RMS / max ΔT | Δlog P_g (−4…0) | Iterations |
+| --- | --- | --- | --- | --- |
+| 3200 / 1.0 | 26 / 38 K | 30 / 63 K | +0.036 | 13 |
+| 3000 / 0.5 | 21 / 35 K | 27 / 64 K | −0.008 | 5 |
+| 2800 / 0.5 | 15 / 32 K | 29 / 62 K | −0.004 | 5 |
+| 4000 / 1.5 (regression check) | 15 / 30 K | 24 / 54 K | +0.008 | 8 |
+
+With the truncated Synspec H₂O list, 3200 / 1.0 was 49 K RMS off, with P_g 0.085 dex high. Below about 3200 K, the upper layers have a hot and a cool radiative-equilibrium solution, as for the TiO-rich 3500 K model above. A start from the 3500 K template landed 3000 / 0.5 on the hot one (700 K too hot), and the 3000 K template fixes that.
+
+### Carbon star
+
+The 3500 / 1.0, [C/M] = +0.5 model (C/O = 1.7) now converges in 5 iterations from the carbon-star template. It is still 144 K RMS (max 362 K) off MARCS over log τ −4…0, and its top layer is 261 K too hot. On the MARCS structure our κ_Ross is 1.3–3 times MARCS's in the upper layers, mostly from C₂, C₂H₂ and C₃. So the carbon-molecule data (ExoMol versus the Jørgensen lists MARCS uses) and probably the polyatomic chemistry differ. Carbon-star models should be treated as approximate.
 
 ## Known differences from MARCS
 
 * **Opacity.** κ_Ross at the MARCS structure is 4–8% below MARCS, but within ±5% of Kurucz's ATLAS9 Rosseland tables (−3% at 5000 K, −5% at 7000 K).
   * Sampling is converged to below 1%, and the wing cut and line floor change κ by less than 0.1%, so the difference is in the line data.
   * Raising all line opacity by 15% changes T(τ_R) by only 1–2 K and P_g by about 3%.
-* **Carbon stars.** There are no HCN, C₂H₂ or C₃ line lists yet, so models with C/O > 1 at T_eff ≲ 3500 K are not supported.
+* **Carbon stars.** These converge, but are about 150 K off MARCS in the upper layers; see above.
 * **Hydrogen lines.** These use a quasi-static approximation. MARCS uses HLINOP-type profiles.

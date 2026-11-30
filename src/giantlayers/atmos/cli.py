@@ -67,6 +67,12 @@ def build_tables(args):
             temps, logp, table, floor = lt.build_species(data, name, grid, chem, ab, args.vmic)
         np.savez(out / f"{name}.npz", temps=temps, log_p=logp, log_sigma=table, grid=grid, floor=floor)
         print(f"{name:6s} {len(data['wavelength']):9d} lines  {time.time() - t0:6.1f} s", flush=True)
+    for spec in args.exomol_xsec or []:
+        name, path = spec.split("=", 1)
+        from .xsec import build_species_xsec
+        temps, logp, table, floor = build_species_xsec(path, grid)
+        np.savez(out / f"{name}.npz", temps=temps, log_p=logp, log_sigma=table, grid=grid, floor=floor)
+        print(f"{name:6s} ExoMol cross-sections from {path}", flush=True)
 
 
 def compute_model(args):
@@ -89,7 +95,7 @@ def compute_model(args):
         teff0 = float(m.header[1].split()[0])
         T = np.interp(log_tau, lt0, np.array([r[3] for r in m.structure])) * args.teff / teff0
     else:
-        T = template_temperature(log_tau, args.teff)
+        T = template_temperature(log_tau, args.teff, c_over_o=10 ** (ab.get("C", 8.39) - ab.get("O", 8.66)))
     atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
     atm.iterate(args.iterations, tol_T=args.tolerance)
     if not args.native_grid and len(log_tau) != len(_default_grid()):
@@ -98,20 +104,27 @@ def compute_model(args):
     print(f"wrote {args.output}")
 
 
-def template_temperature(log_tau, teff):
+def template_temperature(log_tau, teff, c_over_o=None):
     """Starting T(τ_R): line-blanketed giant templates scaled with Teff.
 
-    Two templates (3500 K and 4500 K) are blended linearly in Teff. Cool,
-    TiO-rich upper layers can have a hot and a cool radiative-equilibrium
-    solution, so the start must already sit on the cool branch.
+    Templates at 3000, 3500 and 4500 K are blended linearly in Teff. Cool,
+    molecule-rich upper layers can have a hot and a cool radiative-equilibrium
+    solution, so the start must already sit on the cool branch. For C/O > 1
+    a carbon-star template is used, whose upper layers are cooler still.
     """
     from importlib.resources import files
     root = files("giantlayers.data")
-    cool = np.loadtxt(root.joinpath("atmos_template_3500.dat"))
-    warm = np.loadtxt(root.joinpath("atmos_template.dat"))
-    w = float(np.clip((teff - 3500.0) / 1000.0, 0.0, 1.0))
-    ratio = (1 - w) * np.interp(log_tau, cool[:, 0], cool[:, 1]) + w * np.interp(log_tau, warm[:, 0], warm[:, 1])
-    return teff * ratio
+    if c_over_o is not None and c_over_o > 1.0:
+        cstar = np.loadtxt(root.joinpath("atmos_template_cstar.dat"))
+        return teff * np.interp(log_tau, cstar[:, 0], cstar[:, 1])
+    knots = [(3000.0, "atmos_template_3000.dat"), (3500.0, "atmos_template_3500.dat"),
+             (4500.0, "atmos_template.dat")]
+    ratios = [np.interp(log_tau, *np.loadtxt(root.joinpath(f)).T[:2]) for _, f in knots]
+    t_knots = [t for t, _ in knots]
+    tc = float(np.clip(teff, t_knots[0], t_knots[-1]))
+    j = min(int(np.searchsorted(t_knots, tc, side="right")) - 1, len(knots) - 2)
+    w = (tc - t_knots[j]) / (t_knots[j + 1] - t_knots[j])
+    return teff * ((1 - w) * ratios[j] + w * ratios[j + 1])
 
 
 def main(argv=None):
@@ -131,6 +144,8 @@ def main(argv=None):
     t.add_argument("--kurucz", nargs="*", help="Kurucz molecular .asc lists")
     t.add_argument("--kurucz-replaces", action="store_true",
                    help="Kurucz lists replace Synspec lists of the same molecule")
+    t.add_argument("--exomol-xsec", nargs="*", metavar="SPECIES=FILE",
+                   help="ExoMol xsec.TauREx.h5 cross-sections, e.g. C2H2=12C2-1H2__aCeTY.R15000_0.3-50mu.xsec.TauREx.h5")
     t.add_argument("--resolution", type=float, default=20000.0)
     t.add_argument("--output", required=True)
     t.set_defaults(func=build_tables)

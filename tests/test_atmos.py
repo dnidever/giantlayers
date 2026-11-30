@@ -91,3 +91,24 @@ def test_grids():
     c = computation_grid(0.05)
     assert set(np.round(g, 3)) <= set(np.round(c, 3))
     assert np.allclose(np.diff(c[c >= 0.5]), 0.05)
+
+
+def test_exomol_xsec_table(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    from giantlayers.atmos.xsec import build_species_xsec
+
+    nu = np.linspace(1000.0, 5000.0, 401)
+    t = np.array([1000.0, 2000.0, 3000.0])
+    p = np.array([1e-4, 1e-3])
+    sig = np.ones((2, 3, nu.size)) * 1e-20
+    sig[:, 1, :] = 1e-19
+    path = tmp_path / "x.h5"
+    with h5py.File(path, "w") as f:
+        f["t"], f["p"], f["bin_edges"], f["xsecarr"] = t, p, nu, sig
+    grid = np.array([15000.0, 30000.0, 1e8 / 3000.0, 1e8 / 9000.0])   # last outside
+    temps, logp, table, floor = build_species_xsec(path, grid)
+    assert table.shape == (len(temps), 1, 4)
+    k = int(np.argmin(np.abs(temps - 2000.0)))
+    assert abs(table[k, 0, 2] - np.interp(temps[k], t, np.log10(sig[0, :, 0]))) < 1e-6
+    assert table[-1, 0, 2] == pytest.approx(-20.0)         # clamped above 3000 K
+    assert table[k, 0, 3] == -60.0                          # outside the ExoMol range

@@ -207,7 +207,7 @@ def build_table(log_lambda0, resolution, n_lambda, wavelength, log_gf, lower_ev,
 
 def condition_grid(kind):
     """Temperatures (K) and log gas pressures (cgs) for the tables."""
-    theta = np.linspace(5040 / 1700.0, 5040 / 11000.0, 17)
+    theta = np.linspace(5040 / 1200.0, 5040 / 11000.0, 23)
     temps = 5040.0 / theta
     if kind == "atom":
         return temps, np.array([0.0, 2.5, 5.0])
