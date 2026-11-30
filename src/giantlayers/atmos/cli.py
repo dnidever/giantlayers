@@ -57,7 +57,13 @@ def build_tables(args):
                 merged[name] = [p for p in merged.get(name, []) if p.get("_kurucz")]
             part["_kurucz"] = True
             merged.setdefault(name, []).append(part)
+    known = set(chem.atoms) | {a + "+" for a in chem.atoms} | set(chem.molecules)
+    skipped = sorted(n for n in merged if n not in known)
+    if skipped:
+        print("no partition function, skipped: " + " ".join(skipped), flush=True)
     for name, parts in sorted(merged.items()):
+        if name not in known:
+            continue
         common = set.intersection(*(set(p) for p in parts)) - {"_kurucz"}
         data = {k: np.concatenate([p[k] for p in parts]) for k in common}
         t0 = time.time()
