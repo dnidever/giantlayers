@@ -72,7 +72,7 @@ def build_tables(args):
 def compute_model(args):
     from ..lte_chemistry import Thermochemistry
     from .export import write_marcs
-    from .model import Atmosphere, Settings, _default_grid
+    from .model import Atmosphere, Settings, _default_grid, computation_grid
     from .opacity import Opacity
 
     chem = Thermochemistry()
@@ -81,17 +81,19 @@ def compute_model(args):
     spherical = args.mass > 0
     s = Settings(teff=args.teff, logg=args.logg, mass=args.mass if spherical else 1.0,
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha)
+    log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
     if args.start:
         from ..marcs_writer import read_document
         m = read_document(args.start)
-        log_tau = np.array([r[0] for r in m.structure])
+        lt0 = np.array([r[0] for r in m.structure])
         teff0 = float(m.header[1].split()[0])
-        T = np.array([r[3] for r in m.structure]) * args.teff / teff0
+        T = np.interp(log_tau, lt0, np.array([r[3] for r in m.structure])) * args.teff / teff0
     else:
-        log_tau = _default_grid()
         T = template_temperature(log_tau, args.teff)
     atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
     atm.iterate(args.iterations, tol_T=args.tolerance)
+    if not args.native_grid and len(log_tau) != len(_default_grid()):
+        atm.resample(_default_grid())
     write_marcs(atm, args.output, metallicity=args.metallicity, alpha=args.alpha)
     print(f"wrote {args.output}")
 
@@ -134,6 +136,10 @@ def main(argv=None):
     m.add_argument("--start", help="MARCS .mod whose T(τ) (scaled by Teff) starts the iteration")
     m.add_argument("--iterations", type=int, default=40)
     m.add_argument("--tolerance", type=float, default=0.5, help="stop when max |ΔT| < this (K)")
+    m.add_argument("--deep-step", type=float, default=0.05,
+                   help="log τ spacing below log τ = 0.5 during the iteration (0: MARCS grid)")
+    m.add_argument("--native-grid", action="store_true",
+                   help="write the computation grid instead of resampling onto the MARCS grid")
     m.add_argument("--output", required=True)
     m.set_defaults(func=compute_model)
 

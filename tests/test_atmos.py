@@ -82,3 +82,12 @@ def test_kurucz_molecular_reader(tmp_path):
     # 13C14N line carries the 13C fraction
     assert d["log_gf"][1] - (-7.203) == pytest.approx(math.log10(0.01107 * 0.99636), abs=1e-3)
     assert d["lower_ev"][0] == pytest.approx(9015.108 / 8065.544, rel=1e-4)
+
+
+def test_grids():
+    from giantlayers.atmos.model import _default_grid, computation_grid
+    g = _default_grid()
+    assert len(g) == 56 and g[0] == -5.0 and g[-1] == 2.0
+    c = computation_grid(0.05)
+    assert set(np.round(g, 3)) <= set(np.round(c, 3))
+    assert np.allclose(np.diff(c[c >= 0.5]), 0.05)

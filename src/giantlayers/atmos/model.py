@@ -548,6 +548,26 @@ class Atmosphere:
         self.correction()
         return self
 
+    def resample(self, log_tau, formal_iterations=2):
+        """Interpolate T(τ) onto a new τ grid and rebuild a consistent state
+        (hydrostatics, transfer, convection) without further correction."""
+        log_tau = np.asarray(log_tau, float)
+        self.T = np.interp(log_tau, self.log_tau, self.T)
+        for name in ("grad", "prad", "kappa_correction"):
+            setattr(self, name, np.interp(log_tau, self.log_tau, getattr(self, name)))
+        if self.Pg is not None:
+            self.Pg = np.exp(np.interp(log_tau, self.log_tau, np.log(self.Pg)))
+        self.log_tau = log_tau
+        self.tau = 10**log_tau
+        self.feddington = self.hsurf = None
+        self.radius = None
+        self.hydrostatic(sweeps=10)
+        self.radiation(formal_iterations)
+        self.hydrostatic()
+        self.radiation(formal_iterations)
+        self.convection()
+        return self
+
     # -------------------------------------------------------------- output
     def structure(self):
         rt = self.rt
@@ -566,3 +586,14 @@ def _default_grid():
     return np.concatenate([np.round(np.arange(-5.0, -2.95, 0.2), 1),
                            np.round(np.arange(-2.9, 1.05, 0.1), 1),
                            [1.2, 1.4, 1.6, 1.8, 2.0]])
+
+
+def computation_grid(deep_step=0.05, start=0.5):
+    """MARCS grid above log τ = ``start``, refined to ``deep_step`` below.
+
+    The 0.1–0.2 dex MARCS spacing cannot resolve the steep, inefficient top
+    of the convection zone in the coolest giants (log τ ≈ 1); the result
+    then depends on the discretization of ∇ by several hundred K."""
+    g = _default_grid()
+    deep = np.round(np.arange(start, g[-1] + 1e-9, deep_step), 3)
+    return np.unique(np.concatenate([g[g < start], deep]))

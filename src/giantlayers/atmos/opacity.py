@@ -191,7 +191,9 @@ class Opacity:
     def subset(self, stride):
         """A cheaper Opacity on every ``stride``-th sampling point (same mixture)."""
         keep = np.arange(0, len(self.wavelengths), stride)
-        return Opacity(None, self.abundances, self.chemistry, lines=self.lines.subset(keep))
+        new = Opacity(None, self.abundances, self.chemistry, lines=self.lines.subset(keep))
+        new.line_scale = getattr(self, "line_scale", 1.0)
+        return new
 
     def gas(self, temperature, pressure, initial=None):
         t = min(max(temperature, self.chemistry.temperatures[0]), self.chemistry.temperatures[-1])
@@ -216,7 +218,8 @@ class Opacity:
             nd = gas.number_densities
             for i, name in enumerate(self.lines.names):
                 weights[k, i] = nd.get(name, 0.0) / gas.mass_density
-        absorption += self.lines.opacity(temperatures, np.log10(pressures), weights)
+        absorption += getattr(self, "line_scale", 1.0) * self.lines.opacity(
+            temperatures, np.log10(pressures), weights)
         return {"absorption": absorption, "scattering": scattering, "gases": gases,
                 "density": np.array([g.mass_density for g in gases]),
                 "electron_density": np.array([g.electron_density for g in gases])}

@@ -71,13 +71,16 @@ These are spherical, 1 M_⊙, solar models with 2 km/s microturbulence, using th
 
 | T_eff / log g | top layer ΔT | log τ −4…0: mean / RMS / max ΔT | log τ 0…2: RMS / max ΔT | Δlog P_g (−4…0) |
 | --- | --- | --- | --- | --- |
-| 3500 / 1.0 | +19 K | +31 / 32 / 38 K | 121 / 379 K | +0.040 |
-| 4000 / 1.5 | +6 K | +12 / 15 / 30 K | 58 / 147 K | +0.008 |
-| 4500 / 2.0 | −31 K | +8 / 12 / 22 K | 46 / 73 K | +0.011 |
-| 5000 / 2.0 | −29 K | +12 / 20 / 37 K | 45 / 72 K | +0.015 |
+| 3500 / 1.0 | +19 K | +32 / 33 / 39 K | 27 / 61 K | +0.040 |
+| 4000 / 1.5 | +6 K | +12 / 15 / 30 K | 24 / 54 K | +0.008 |
+| 4500 / 2.0 | −31 K | +8 / 12 / 22 K | 25 / 38 K | +0.011 |
+| 5000 / 2.0 | −29 K | +13 / 20 / 37 K | 31 / 42 K | +0.015 |
+
+The iteration uses the MARCS grid above log τ = 0.5 and 0.05 dex steps below it, and the result is resampled onto the MARCS grid for output. On the plain MARCS grid the steep, inefficient top of the convection zone is under-resolved, and 3500/1.0 then comes out up to 380 K hotter than MARCS at log τ 1.2. With MARCS's own structure, the Henyey convection reproduces the MARCS convective velocities to about 5%.
 
 ## Known differences from MARCS
 
-* **Opacity.** κ_Ross is 4–8% below the MARCS value at the MARCS structure, at all depths. The continuum agrees with Turbospectrum, so the deficit is in the line opacity. The likeliest causes are the atomic line list (MARCS used VALD plus Kurucz) and the hydrogen line treatment.
-* **Top of the convection zone.** In the 3500/1.0 model the steepest, inefficient-convection layer (log τ ≈ 1.2) is up to 380 K hotter than MARCS. The deep layers are 50–80 K hotter in all models.
+* **Opacity.** κ_Ross at the MARCS structure is 4–8% below MARCS, but within ±5% of Kurucz's ATLAS9 Rosseland tables (−3% at 5000 K, −5% at 7000 K).
+  * Sampling is converged to below 1%, and the wing cut and line floor change κ by less than 0.1%, so the difference is in the line data.
+  * Raising all line opacity by 15% changes T(τ_R) by only 1–2 K and P_g by about 3%.
 * **Hydrogen lines.** These use a quasi-static approximation. MARCS uses HLINOP-type profiles.
