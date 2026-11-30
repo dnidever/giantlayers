@@ -21,6 +21,10 @@ This continuum-only example exercises the solver and exporter. For a line-blanke
 
 See the [Quickstart](docs/quickstart.md) for installation and export, and [Advanced usage](docs/advanced.md) for opacity preparation and solver diagnostics. The gray Eddington benchmark is available through `python -m giantlayers.gray_atmosphere`. Run the regression tests with `python -m unittest discover`.
 
+## MARCS-like opacity-sampling solver
+
+`giantlayers-atmos` (package `giantlayers.atmos`) computes MARCS-like models on the MARCS Rosseland grid. It uses opacity sampling with per-species line tables, the MARCS continuum package, spherical transfer with variable Eddington factors, Henyey convection and a Newton temperature correction. Install it with `pip install .[atmos]`. Over log τ_R −4 to 0 its models are within 12–32 K RMS of MARCS for 3500–5000 K giants. See [docs/atmos.md](docs/atmos.md).
+
 ## Documentation
 
 ```sh
