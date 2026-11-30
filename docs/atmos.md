@@ -78,6 +78,20 @@ These are spherical, 1 M_⊙, solar models with 2 km/s microturbulence, using th
 
 The iteration uses the MARCS grid above log τ = 0.5 and 0.05 dex steps below it, and the result is resampled onto the MARCS grid for output. On the plain MARCS grid the steep, inefficient top of the convection zone is under-resolved, and 3500/1.0 then comes out up to 380 K hotter than MARCS at log τ 1.2. With MARCS's own structure, the Henyey convection reproduces the MARCS convective velocities to about 5%.
 
+### Other metallicities
+
+These MARCS models are scaled-solar ([α/M] = 0). The iteration starts from the built-in solar template, not from the MARCS temperatures.
+
+| Model | [M/H] | log τ −4…0: RMS / max ΔT | log τ 0…2: RMS / max ΔT | Δlog P_g (−4…0) |
+| --- | --- | --- | --- | --- |
+| 4500 / 2.0 | −2.0 | 8 / 15 K | 40 / 47 K | +0.001 |
+| 4500 / 2.0 | −1.0 | 8 / 13 K | 39 / 47 K | +0.006 |
+| 4500 / 2.0 | +0.5 | 16 / 31 K | 18 / 34 K | +0.013 |
+| 4000 / 1.5 | −2.0 | 16 / 54 K | 33 / 40 K | +0.011 |
+| 4000 / 1.5 | −1.0 | 15 / 45 K | 33 / 46 K | +0.013 |
+| 4000 / 1.5 | +0.5 | 17 / 28 K | 15 / 32 K | +0.007 |
+
+
 ## Known differences from MARCS
 
 * **Opacity.** κ_Ross at the MARCS structure is 4–8% below MARCS, but within ±5% of Kurucz's ATLAS9 Rosseland tables (−3% at 5000 K, −5% at 7000 K).
