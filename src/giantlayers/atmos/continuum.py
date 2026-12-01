@@ -19,11 +19,13 @@ Thomson plus Rayleigh scattering by H I, He I and H₂.
 All wavelengths are vacuum Å and opacities are per gram.
 """
 
+import math
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib.resources import files
 
 import numpy as np
+from numba import njit, prange
 
 DATA = files("giantlayers.data").joinpath("continuum")
 K_B = 1.380649e-16
@@ -148,6 +150,66 @@ def _interp_axis(x, grid, values, quadratic, extrap_low, extrap_high, edges=None
     return out, zero
 
 
+# How each DETABS component enters the total (see Continuum.opacity).
+_PLAIN, _HYDROGEN, _OVER_STIM, _RYDBERG = 0, 1, 2, 3
+_CLASS = np.zeros(53, np.int64)
+_CLASS[list(range(2, 17)) + [18]] = _HYDROGEN
+_CLASS[[19, 25, 30, 33, 36, 37, 38, 48, 49]] = _OVER_STIM
+_CLASS[[24, 28, 29, 50, 51, 52]] = _RYDBERG
+
+
+@njit(cache=True, parallel=True)
+def _continuum_sum(rows, comp_idx, comp_w, comp_nw, log_t, zero, any_zero, fakt, cls,
+                   stim, lambda3, lambda3_rydberg):
+    """Σ_k fakt_k f_k(λ) c_k(λ; T) over the components in one pass.
+
+    ``rows`` stacks every component's table rows (temperature × λ);
+    ``comp_idx``/``comp_w`` are the row indices and interpolation weights of
+    each component at the current temperature."""
+    ncomp = comp_idx.shape[0]
+    nl = rows.shape[1]
+    total = np.zeros(nl)
+    for m in prange(nl):
+        acc = 0.0
+        for c in range(ncomp):
+            f = fakt[c]
+            if f == 0.0 or comp_nw[c] == 0:
+                continue
+            if any_zero[c] and zero[c, m]:
+                continue
+            v = 0.0
+            for j in range(comp_nw[c]):
+                v += comp_w[c, j] * rows[comp_idx[c, j], m]
+            if log_t[c]:
+                v = math.exp(v)
+            v *= f
+            k = cls[c]
+            if k == 1:
+                v *= lambda3[m]
+            elif k == 2:
+                v /= stim[m]
+            elif k == 3:
+                v *= lambda3_rydberg[m]
+            acc += v
+        total[m] = acc
+    return total
+
+
+def _axis_weights(x, grid, quadratic):
+    """Weights of the grid points for interpolating at the scalar ``x``,
+    identical to ``_interp_axis`` with extrapolation on both sides."""
+    n = len(grid)
+    i = min(max(int(np.searchsorted(grid, x, side="right")) - 1, 0), n - 2)
+    if quadratic and n > 2 and grid[0] <= x < grid[-1]:
+        j = min(i, n - 3)
+        g0, g1, g2 = grid[j], grid[j + 1], grid[j + 2]
+        return ((j, (x - g1) * (x - g2) / ((g0 - g1) * (g0 - g2))),
+                (j + 1, (x - g0) * (x - g2) / ((g1 - g0) * (g1 - g2))),
+                (j + 2, (x - g0) * (x - g1) / ((g2 - g0) * (g2 - g1))))
+    a = (x - grid[i]) / (grid[i + 1] - grid[i])
+    return ((i, 1.0 - a), (i + 1, a))
+
+
 class Continuum:
     """Prepared continuum tables on a fixed wavelength grid."""
 
@@ -170,11 +232,25 @@ class Continuum:
                 row = np.exp(row)
             elif comp.log_t and not comp.log_lambda:
                 row = np.log(np.where(row > 0, row, 1e-37))
-            self._tables.append((row, zero))
+            self._tables.append((np.ascontiguousarray(row), zero))
+        self._any_zero = [bool(z.any()) for _, z in self._tables]
+        # Stacked form for the compiled sum (component k is index k − 1).
+        self._row_start = np.cumsum([0] + [r.shape[0] for r, _ in self._tables])[:-1]
+        self._rows = np.ascontiguousarray(np.concatenate([r for r, _ in self._tables]))
+        self._zero = np.array([z for _, z in self._tables])
+        self._any_zero_np = np.array(self._any_zero)
+        self._log_t = np.array([c.log_t for c in self.components])
+        self._cls = _CLASS[1:len(self.components) + 1].copy()
+        self._weight_cache = {}
+        self._tables = [(self._rows[a:a + r.shape[0]], z)
+                        for a, (r, z) in zip(self._row_start, self._tables)]
         self.cia = [_read_cia(name) for name in
                     ("CIA.H2-H2.Yi.dat", "CIA.H2-He.dat", "CIA.H2-H.dat", "CIA.H-He.dat")]
         self.wavenumber = 1e8 / self.wavelengths
-        self._cia_rows = [_cia_on_grid(c, self.wavenumber) for c in self.cia]
+        self._cia_rows = []
+        for c in self.cia:
+            temps, rows = _cia_on_grid(c, self.wavenumber)
+            self._cia_rows.append((temps, (np.log(np.where(rows > 0, rows, 1e-300)),)))
         lam = self.wavelengths
         xray = np.maximum(lam, 1026.0)
         x2 = 1 / xray**2
@@ -195,11 +271,14 @@ class Continuum:
             grid = comp.temperatures
             if (x < grid[0] and not comp.extrap_t_low) or (x > grid[-1] and not comp.extrap_t_high):
                 return np.zeros_like(self.wavelengths)
-            values, _ = _interp_axis(np.array([x]), grid, row.T, comp.quad_t, True, True)
-            value = values[:, 0]
+            value = None
+            for k, w in _axis_weights(x, grid, comp.quad_t):
+                value = w * row[k] if value is None else value + w * row[k]
         if comp.log_t:
             value = np.exp(value)
-        return np.where(zero, 0.0, value)
+        if self._any_zero[index - 1]:
+            value = np.where(zero, 0.0, value)
+        return value
 
     def opacity(self, temperature, electron_density, density, n, q):
         """Return (absorption, scattering) in cm²/g.
@@ -266,24 +345,45 @@ class Continuum:
         fakt[52] = 1e-40 * electron_density * other / rho
 
         stim = -np.expm1(-HC_K / (self.wavelengths * t))
-        ab = {}
-        for k in range(1, 53):
-            if fakt[k] == 0.0:
+        ncomp = len(self.components)
+        cached = self._weight_cache.get(t)
+        if cached is not None and np.array_equal(cached[0], fakt != 0.0):
+            idx, w, nw = cached[1:]
+        else:
+            idx, w, nw = self._weights(t, fakt)
+            if len(self._weight_cache) > 2048:
+                self._weight_cache.clear()
+            self._weight_cache[t] = (fakt != 0.0, idx, w, nw)
+        total = _continuum_sum(self._rows, idx, w, nw, self._log_t, self._zero, self._any_zero_np,
+                               np.ascontiguousarray(fakt[1:ncomp + 1]), self._cls, stim,
+                               self.lambda3, self.lambda3_rydberg)
+        total = total + hrest * self.lambda3
+        return self._finish(total, stim, t, kt, pe, rho, get, q)
+
+    def _weights(self, t, fakt):
+        ncomp = len(self.components)
+        idx = np.zeros((ncomp, 3), np.int64)
+        w = np.zeros((ncomp, 3))
+        nw = np.zeros(ncomp, np.int64)
+        for c, comp in enumerate(self.components):
+            if fakt[c + 1] == 0.0:
                 continue
-            ab[k] = fakt[k] * self.component(k, t)
-        zero = np.zeros_like(self.wavelengths)
-        hydrogen = sum((ab.get(k, zero) for k in list(range(2, 17)) + [18]), zero)
-        total = (hydrogen + hrest) * self.lambda3
-        total = total + ab.get(1, zero) + ab.get(19, zero) / stim + ab.get(17, zero)
-        for k in (25, 30, 33, 36, 37, 38, 48, 49):
-            if k in ab:
-                ab[k] = ab[k] / stim
-        for k in (24, 28, 29, 50, 51, 52):
-            if k in ab:
-                ab[k] = ab[k] * self.lambda3_rydberg
-        for k in range(20, 53):
-            if k in ab:
-                total = total + ab[k]
+            start = self._row_start[c]
+            if self._tables[c][0].shape[0] == 1:
+                pairs = ((0, 1.0),)
+            else:
+                x = 5040.0 / t if comp.use_theta else t
+                grid = comp.temperatures
+                if (x < grid[0] and not comp.extrap_t_low) or (x > grid[-1] and not comp.extrap_t_high):
+                    continue
+                pairs = _axis_weights(x, grid, comp.quad_t)
+            for j, (k, wk) in enumerate(pairs):
+                idx[c, j] = start + k
+                w[c, j] = wk
+            nw[c] = len(pairs)
+        return idx, w, nw
+
+    def _finish(self, total, stim, t, kt, pe, rho, get, q):
         # Collision-induced absorption.  The Borysow tables are in cm⁻¹ amagat⁻²;
         # convert partial pressures (dyn cm⁻²) to amagat as in DETABS.
         amagat = lambda name: get(name) * kt * 273.0 / t * 0.987e-6
@@ -294,8 +394,6 @@ class Continuum:
             if weight > 0:
                 total = total + _cia_at(temps, rows, t) * weight / rho / stim
         absorption = total * stim
-        self.last_components = {k: v * stim for k, v in ab.items()}
-        self.last_hydrogen = (hydrogen + hrest) * self.lambda3 * stim
         scattering = (4.8206e-9 * pe / (t * rho)
                       + self.rayleigh_h * 2 * get("H") / (rho * q.get("H", 2.0))
                       + self.rayleigh_h2 * get("H2") / rho
@@ -329,10 +427,23 @@ def _cia_on_grid(cia, wavenumber):
 
 
 def _cia_at(temps, rows, t):
+    """Log-linear interpolation in T; ``rows`` may be given as log values
+    (a ``(temps, log_rows, True)`` tuple from ``Continuum``)."""
     it = int(np.clip(np.searchsorted(temps, t, side="right") - 1, 0, len(temps) - 2))
     qt = (t - temps[it]) / (temps[it + 1] - temps[it])
-    with np.errstate(divide="ignore"):
-        lo = np.log(np.where(rows[it] > 0, rows[it], 1e-300))
-        hi = np.log(np.where(rows[it + 1] > 0, rows[it + 1], 1e-300))
-    value = qt * hi + (1 - qt) * lo
-    return np.where(value > -70, np.exp(np.minimum(value, 700)), 0.0)
+    if isinstance(rows, tuple):
+        lo, hi = rows[0][it], rows[0][it + 1]
+    else:
+        with np.errstate(divide="ignore"):
+            lo = np.log(np.where(rows[it] > 0, rows[it], 1e-300))
+            hi = np.log(np.where(rows[it + 1] > 0, rows[it + 1], 1e-300))
+    return _cia_exp(qt, lo, hi)
+
+
+@njit(cache=True)
+def _cia_exp(qt, lo, hi):
+    out = np.empty(lo.shape[0])
+    for m in range(lo.shape[0]):
+        v = qt * hi[m] + (1 - qt) * lo[m]
+        out[m] = math.exp(min(v, 700.0)) if v > -70 else 0.0
+    return out

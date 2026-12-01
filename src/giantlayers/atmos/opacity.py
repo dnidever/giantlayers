@@ -197,7 +197,17 @@ class Opacity:
 
     def gas(self, temperature, pressure, initial=None):
         t = min(max(temperature, self.chemistry.temperatures[0]), self.chemistry.temperatures[-1])
-        return self.chemistry.solve(float(t), float(pressure), self.abundances, initial=initial)
+        # Warm start from the last solution at nearly the same temperature
+        # (the hydrostatic sweeps revisit each layer at slightly different P).
+        cache = self.__dict__.setdefault("_gas_cache", {})
+        key = round(t / 5.0)
+        if initial is None:
+            initial = cache.get(key)
+        state = self.chemistry.solve(float(t), float(pressure), self.abundances, initial=initial)
+        if len(cache) > 4096:
+            cache.clear()
+        cache[key] = state
+        return state
 
     def evaluate(self, temperatures, pressures, gases=None):
         """Return dict with absorption, scattering (n, nλ) per gram and gas states."""
