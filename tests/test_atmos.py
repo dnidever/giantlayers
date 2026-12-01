@@ -167,8 +167,10 @@ def test_start_grid_path_resolution():
 
 def test_start_grid_composition_from_mixture():
     import argparse
-    from giantlayers.atmos.cli import _abundances, _composition
-    from giantlayers.lte_chemistry import Thermochemistry
-    a = argparse.Namespace(abundances=None, metallicity=-1.0, alpha=0.4, set=None)
-    mh, am = _composition(_abundances(a, Thermochemistry()))
+    from giantlayers.atmos.cli import _MARCS_SOLAR, _composition
+    a = argparse.Namespace(abundances=None, metallicity=-1.0, alpha=0.4)
+    assert _composition(a, {}) == (-1.0, 0.4)
+    a.abundances = "mix.json"
+    ab = {e: v - 1.0 + (0.4 if e != "Fe" else 0.0) for e, v in _MARCS_SOLAR.items()}
+    mh, am = _composition(a, ab)
     assert abs(mh + 1.0) < 1e-9 and abs(am - 0.4) < 1e-9

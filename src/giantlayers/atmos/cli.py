@@ -31,14 +31,24 @@ def _abundances(args, chemistry):
     return ab
 
 
-def _composition(ab):
-    """[M/H] (from Fe) and [α/M] of a final mixture, relative to GS98 — so a
-    mixture given only through --abundances is placed correctly in the start grid."""
-    from importlib.resources import files
-    sol = json.load(open(files("giantlayers.examples").joinpath("solar-gs98.json")))
+# Grevesse, Asplund & Sauval (2007), the MARCS solar mixture: the zero point of
+# the [M/H] and [α/M] labels in the start-grid index.
+_MARCS_SOLAR = {"Fe": 7.45, "O": 8.66, "Ne": 7.84, "Mg": 7.53, "Si": 7.51, "S": 7.14,
+                "Ar": 6.18, "Ca": 6.31, "Ti": 4.90}
+
+
+def _composition(args, ab):
+    """[M/H] and [α/M] on the MARCS label scale, for the start-grid lookup.
+
+    Without --abundances the labels are the --metallicity/--alpha scalings
+    themselves.  A mixture given through --abundances is measured against the
+    MARCS solar mixture: [M/H] from Fe, [α/M] from the mean of the α elements.
+    """
+    if not args.abundances:
+        return args.metallicity, args.alpha
+    sol = _MARCS_SOLAR
     mh = ab.get("Fe", sol["Fe"]) - sol["Fe"]
-    alpha = [ab[e] - sol[e] for e in ("O", "Mg", "Si", "S", "Ca", "Ti")
-             if e in ab and e in sol and ab[e] > -99.0]
+    alpha = [ab[e] - sol[e] for e in sol if e != "Fe" and e in ab and ab[e] > -99.0]
     am = (float(np.mean(alpha)) - mh) if alpha else 0.0
     return mh, am
 
@@ -148,7 +158,7 @@ def compute_model(args):
     if start_grid and not args.start:
         from .startgrid import SOLAR_C_MINUS_FE, StartGrid
         cm = (ab.get("C", 8.39) - ab.get("Fe", 7.45)) - SOLAR_C_MINUS_FE
-        mh, am = _composition(ab)
+        mh, am = _composition(args, ab)
         T, dist = StartGrid(start_grid).start_temperature(log_tau, args.teff, args.logg,
                                                           mh, am, cm)
         print(f"start interpolated from {start_grid} (nearest model at distance {dist:.2f})",
