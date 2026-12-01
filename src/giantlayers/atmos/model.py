@@ -59,6 +59,7 @@ class Settings:
     secant: bool = False              # secant update of the target gradient
     deep_integration: bool = True     # integrate T and P inward in the convective zone
     relax: float = 1.0                # factor applied to the Newton ΔT
+    flux_tol: float = 5e-3            # convergence also needs max |flux error| below this
     limiter: str = "hybrid"           # "global" (scale the whole step), "layer" or "hybrid"    # material above the top layer (τ_λ = τ_R χ_λ/χ_R)
     n_mu: int = 8
 
@@ -586,9 +587,11 @@ class Atmosphere:
             self.T = self.T + dT
             self.T = np.maximum(self.T, 1000.0)
             self.hydrostatic()
+            deep_raw = 0.0
             if self.s.deep_integration and self._kc < len(self.T):
                 T_before = self.T.copy()
                 self.integrate_deep(self._kc)
+                deep_raw = float(np.max(np.abs(self.T - T_before)))
                 # The integration uses the transfer/diffusion flux ratio of the
                 # previous iteration; where that lags, the deep layers can swing
                 # back and forth.  Damp layers whose change flips sign.
@@ -599,7 +602,8 @@ class Atmosphere:
             info = dict(iteration=it, max_dT=float(np.max(np.abs(dT))),
                         flux_err=float(np.max(np.abs(L["ferr"][L["k0"]:]))) if L["k0"] < len(L["ferr"]) else 0.0,
                         re_err=float(np.max(np.abs(L["re"][:L["k0"]]))), scale=L["scale"],
-                        max_dT_undamped=float(np.max(np.abs(self._raw_dT[:self._kc]))) if self._kc > 0 else 0.0,
+                        max_dT_undamped=max(float(np.max(np.abs(self._raw_dT[:self._kc]))) if self._kc > 0 else 0.0,
+                                            deep_raw),
                         seconds=time.time() - t0)
             self.history.append(info)
             if verbose:
@@ -610,7 +614,9 @@ class Atmosphere:
                       flush=True)
             # Converged only if the undamped Newton step is small too, so
             # that damping cannot make a stalled model look converged.
-            if info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T:
+            # ... and only once the flux is conserved to flux_tol.
+            if (info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
+                    and info["flux_err"] < self.s.flux_tol):
                 break
         # final consistent state (diagnostics only; T is not changed)
         self.radiation(formal_iterations)

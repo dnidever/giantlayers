@@ -12,6 +12,15 @@ from pathlib import Path
 from .hminus import K_B, K_EV, SAHA
 
 AMU = 1.66053906660e-24
+
+# The compiled Newton solver is used when numba is available; set
+# GIANTLAYERS_PURE_PYTHON_CHEMISTRY=1 to force the reference implementation.
+import os as _os
+_PURE_PYTHON = bool(_os.environ.get("GIANTLAYERS_PURE_PYTHON_CHEMISTRY"))
+try:
+    from . import _chemistry_kernel as _kernel
+except ImportError:  # numba not installed
+    _kernel = None
 DEFAULT_TABLE = files("giantlayers.data").joinpath("barklem_collet.json")
 
 
@@ -96,6 +105,41 @@ class Thermochemistry:
                 t = start + (temperature-start)*(i/steps)
                 state = self._solve_equilibrium(t, gas_pressure, abundances, tolerance, state)
             return state
+
+    def _solve_compiled(self, temperature, particles, abundances, tolerance, initial, elements,
+                        e_index, ratios, abundance_ratios, species, atomic_only, q, masses,
+                        mass_per_hydrogen):
+        import numpy as np
+        flat = self._flat_terms(temperature, tuple(abundances.items()))
+        if initial is not None:
+            x = [math.log(initial.number_densities[e]) for e in elements]
+            x.extend((math.log(initial.electron_density),
+                      math.log(initial.mass_density/mass_per_hydrogen)))
+        else:
+            nuclei_scale = particles / math.fsum(abundance_ratios.values())
+            x = [math.log(r * nuclei_scale) for r in ratios]
+            x.extend((math.log(particles * 1e-4), math.log(nuclei_scale)))
+        status, x, pops, ao_n, ao_c, error = _kernel.newton(
+            np.array(x, float), tolerance, *flat, math.log(particles), e_index)
+        if status == _kernel.STALLED:
+            raise RuntimeError(f"LTE chemistry step stalled at residual {error:.3g}")
+        if status == _kernel.SINGULAR:
+            raise RuntimeError("Singular chemical-equilibrium Jacobian")
+        if status == _kernel.NOT_CONVERGED:
+            raise RuntimeError("LTE chemistry did not converge")
+        numbers = dict.fromkeys(q, 0.0)
+        numbers.update(zip((entry[0] for entry in species), pops.tolist()))
+        for (neutral, ion, _, _), n, c in zip(atomic_only, ao_n.tolist(), ao_c.tolist()):
+            numbers[neutral], numbers[ion] = n, c
+        density = math.exp(x[-1]) * mass_per_hydrogen
+        return GasState(temperature, numbers["e-"], density, numbers, q.copy(), masses.copy(), error)
+
+    @lru_cache(maxsize=512)
+    def _flat_terms(self, temperature, abundance_items):
+        (elements, e_index, ratios, abundance_ratios, kt, species, elemental_terms,
+         positive, negative, atomic_only, q, masses, mass_per_hydrogen) = self._equilibrium_terms(
+            temperature, abundance_items)
+        return _flatten(species, elemental_terms, positive, negative, atomic_only, ratios)
 
     @lru_cache(maxsize=512)
     def _equilibrium_terms(self, temperature, abundance_items):
@@ -192,6 +236,10 @@ class Thermochemistry:
             temperature, tuple(abundances.items())
         )
         particles = gas_pressure / kt
+        if _kernel is not None and not _PURE_PYTHON:
+            return self._solve_compiled(temperature, particles, abundances, tolerance, initial,
+                                        elements, e_index, ratios, abundance_ratios, species,
+                                        atomic_only, q, masses, mass_per_hydrogen)
         size = e_index + 2
         all_particles = tuple((i, 1) for i in range(len(species)))
         log_ratios = [math.log(ratio) for ratio in ratios]
@@ -274,6 +322,27 @@ class Thermochemistry:
             else:
                 raise RuntimeError(f"LTE chemistry step stalled at residual {error:.3g}")
         raise RuntimeError("LTE chemistry did not converge")
+
+
+def _flatten(species, elemental_terms, positive, negative, atomic_only, ratios):
+    """Array form of the mass-action network for the compiled solver."""
+    import numpy as np
+    sp_c = np.array([c for _, _, c in species], float)
+    pw_start = np.cumsum([0] + [len(p) for _, p, _ in species]).astype(np.int64)
+    pw_idx = np.array([i for _, p, _ in species for i, _ in p], np.int64)
+    pw_val = np.array([v for _, p, _ in species for _, v in p], float)
+    et_start = np.cumsum([0] + [len(t) for t in elemental_terms]).astype(np.int64)
+    et_k = np.array([k for t in elemental_terms for k, _ in t], np.int64)
+    et_m = np.array([m for t in elemental_terms for _, m in t], float)
+    pos_k = np.array([k for k, _ in positive], np.int64)
+    pos_m = np.array([m for _, m in positive], float)
+    neg_k = np.array([k for k, _ in negative], np.int64)
+    neg_m = np.array([m for _, m in negative], float)
+    ao_ratio = np.array([r for _, _, r, _ in atomic_only], float)
+    ao_saha = np.array([s for _, _, _, s in atomic_only], float)
+    log_ratios = np.log(np.array(ratios, float))
+    return (sp_c, pw_start, pw_idx, pw_val, et_start, et_k, et_m, pos_k, pos_m, neg_k, neg_m,
+            ao_ratio, ao_saha, log_ratios)
 
 
 def _linear_solve(matrix, rhs):
