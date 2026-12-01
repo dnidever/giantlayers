@@ -177,8 +177,11 @@ The median Δlog Pg is +0.005, and the median flux error is 0.05%. The cool mode
 
 ### Solver options
 
+- **Continuation:** if a model fails or stalls from the template, `giantlayers-atmos model` converges the same model at log g + 0.5 (`--continuation`, default 2 levels) and restarts from it. In cool, very low-gravity models the template is too hot in the upper layers, and the iteration can stall around a spurious warm bump. Restarting from a converged neighbour removed most of these stalls, and different starts converged to the same structure within 5 K.
+- **Radiation pressure:** g_rad/g is printed every iteration. g_rad > g in an intermediate structure does not by itself mean there is no solution. A collapsed depth scale (zero-thickness layers, or a hydrostatic extension beyond 3 stellar radii) stops the run with an error.
+
 - Warm low-gravity models (T_eff > 4500 K, log g < 1) blend in a 5000 K, log g 0 starting template. Their outer layers are cooler relative to T_eff, and from the 4500 K, log g 2 template, 5000/0.0 settled about 900 K too hot there. The convection-zone integration also damps layers whose change flips sign.
-- The chemistry is extrapolated to 20 000 K (`Thermochemistry(extend_to=...)`): partition functions as power laws, molecular log K_p linearly in 1/T, with no second ions. The 5500/0.0 references jump from 9340 K to 13 920 K at their bottom point (log τ = 2), while P_g falls inward. Down to log τ 1.8 our models agree with them to within 23–140 K.
+- The chemistry is extrapolated to 20 000 K (`Thermochemistry(extend_to=...)`): partition functions as power laws, molecular log K_p linearly in 1/T, with no second ions. In the 5500/0.0 references, T jumps from 9340 K at log τ 1.8 to 13 920 K at log τ 2 while P_g falls inward. Gas plus radiation pressure stays smooth there, so the point is consistent with hydrostatic equilibrium, and our shallower gradient in that layer is a real, still-open difference. Down to log τ 1.4 we agree to about 70 K.
 - Speed: one full-resolution iteration takes about 30 s on four cores. The 52 continuum components are summed in a single Numba kernel, and the chemistry warm-starts from the previous solution at the same temperature.
 
 - `--limiter hybrid` (default): the Newton step is scaled globally, but never below 0.3. Layers that still exceed the 5% limit are clipped one by one. `global` was the old behaviour.
