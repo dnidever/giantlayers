@@ -127,6 +127,14 @@ def _start_grid_path(value):
     return value
 
 
+def _give_up(args):
+    """Iteration after which a run whose undamped step stays above 100 K stops early."""
+    n = getattr(args, "give_up_after", None)
+    if n is None:   # default: only when continuation can take over
+        return 15 if (args.continuation > 0 and not args.start) else None
+    return n if n > 0 else None
+
+
 def _residual(atm):
     """How far an iterated model is from convergence (K); 0 if converged."""
     if atm.converged:
@@ -175,7 +183,7 @@ def compute_model(args):
     atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
     try:
         atm.iterate(args.iterations, tol_T=args.tolerance,
-                    give_up_after=15 if (args.continuation > 0 and not args.start) else None)
+                    give_up_after=_give_up(args))
         failed = None
     except RuntimeError as err:
         failed = err
@@ -317,6 +325,9 @@ def main(argv=None):
     m.add_argument("--continuation", type=int, default=2,
                    help="if a model fails, converge it at log g + step first (up to this many levels)")
     m.add_argument("--continuation-step", type=float, default=0.5)
+    m.add_argument("--give-up-after", type=int, default=None,
+                   help="stop after this many iterations if the undamped step stays above 100 K "
+                   "(default 15 when continuation is on; 0 never)")
     m.add_argument("--output", required=True)
     m.set_defaults(func=compute_model)
 
