@@ -48,6 +48,8 @@ class Settings:
     log_tau: np.ndarray = field(default_factory=lambda: None)
     hse_stride: int = 20              # sampling stride of the cheap κ_R used for HSE
     re_switch_tau: float = 1.0        # RE rows above, flux rows below
+    switch_fconv: float = 1e-3        # convective flux fraction that moves the RE/flux split up
+    switch_min_tau: float = 1e-3      # ... but never above this τ
     max_dlnT: float = 0.05
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
@@ -342,7 +344,7 @@ class Atmosphere:
         tau_if = np.sqrt(self.tau[1:] * self.tau[:-1])
         k0 = int(np.searchsorted(self.tau, self.s.re_switch_tau))
         # convective blips in the outermost layers (τ < 10⁻³) are ignored
-        conv_start = np.flatnonzero((fconv > 1e-3) & (tau_if >= 1e-3))
+        conv_start = np.flatnonzero((fconv > self.s.switch_fconv) & (tau_if >= self.s.switch_min_tau))
         if len(conv_start):
             k0 = min(k0, int(conv_start[0]))
         k0 = max(k0, 1)
