@@ -163,3 +163,12 @@ def test_start_grid_path_resolution():
     assert _start_grid_path("idx.npz") == "idx.npz"
     auto = _start_grid_path("auto")
     assert auto is None or auto.endswith("atmos_startgrid.npz")
+
+
+def test_start_grid_composition_from_mixture():
+    import argparse
+    from giantlayers.atmos.cli import _abundances, _composition
+    from giantlayers.lte_chemistry import Thermochemistry
+    a = argparse.Namespace(abundances=None, metallicity=-1.0, alpha=0.4, set=None)
+    mh, am = _composition(_abundances(a, Thermochemistry()))
+    assert abs(mh + 1.0) < 1e-9 and abs(am - 0.4) < 1e-9

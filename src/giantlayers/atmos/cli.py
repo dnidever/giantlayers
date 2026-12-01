@@ -31,6 +31,18 @@ def _abundances(args, chemistry):
     return ab
 
 
+def _composition(ab):
+    """[M/H] (from Fe) and [α/M] of a final mixture, relative to GS98 — so a
+    mixture given only through --abundances is placed correctly in the start grid."""
+    from importlib.resources import files
+    sol = json.load(open(files("giantlayers.examples").joinpath("solar-gs98.json")))
+    mh = ab.get("Fe", sol["Fe"]) - sol["Fe"]
+    alpha = [ab[e] - sol[e] for e in ("O", "Mg", "Si", "S", "Ca", "Ti")
+             if e in ab and e in sol and ab[e] > -99.0]
+    am = (float(np.mean(alpha)) - mh) if alpha else 0.0
+    return mh, am
+
+
 CHEMISTRY_TOP = 20000.0   # K; Barklem & Collet tables end at 10 000 K
 
 
@@ -136,8 +148,9 @@ def compute_model(args):
     if start_grid and not args.start:
         from .startgrid import SOLAR_C_MINUS_FE, StartGrid
         cm = (ab.get("C", 8.39) - ab.get("Fe", 7.45)) - SOLAR_C_MINUS_FE
+        mh, am = _composition(ab)
         T, dist = StartGrid(start_grid).start_temperature(log_tau, args.teff, args.logg,
-                                                          args.metallicity, args.alpha, cm)
+                                                          mh, am, cm)
         print(f"start interpolated from {start_grid} (nearest model at distance {dist:.2f})",
               flush=True)
     elif args.start:
