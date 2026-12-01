@@ -24,15 +24,21 @@ Build the tables once for a microturbulence; they are reused for every model and
 
 ```sh
 giantlayers-atmos tables --output tables \
-  --synspec gfATO.19.gz gfMOLsun.20.gz gfTiO.20.gz \
+  --synspec gfATO.19.gz gfMOLsun.20.gz \
   --kurucz cnax.asc cnbx.asc coax.asc coxx.asc chax.asc chbx.asc chcx.asc ohnew.asc nh.asc \
            mgh.asc sihnew.asc sioxx.asc c2ax.asc c2ba.asc c2da.asc c2ea.asc \
   --kurucz-replaces \
   --exomol-xsec H2O=1H2-16O__POKAZATEL__R15000_0.3-50mu.xsec.TauREx.h5 \
                 HCN=1H-12C-14N__Harris.R15000_0.3-50mu.xsec.TauREx.h5 \
                 C2H2=12C2-1H2__aCeTY.R15000_0.3-50mu.xsec.TauREx.h5 \
-                C3=12C3__AtLast.R15000_0.3-50mu.xsec.TauREx.h5
+                C3=12C3__AtLast.R15000_0.3-50mu.xsec.TauREx.h5 \
+                TiO=48Ti-16O__Toto.R15000_0.3-50mu.xsec.TauREx.h5 \
+  --exomol-lines ZrO=90Zr-16O__ZorrO.states.bz2,90Zr-16O__ZorrO.trans.bz2
 ```
+
+`--exomol-lines` reads an ExoMol line list (`.states` and `.trans`, bz2 is fine), with g_l f = 1.4992 g_u A / ν². An optional third entry gives the nuclear-spin degeneracy to divide out. It replaces any other list for that species. `--only` limits a build to the named species.
+
+**TiO:** use ExoMol's Toto list rather than the Synspec `gfTiO.20`. `gfTiO.20` has 2.1 million repeated entries (same wavelength, gf and lower level), which raise its total strength by about 1.45× at 3000 K. Overall it is 2–4× stronger than Toto from 5000 Å to 1.7 µm. On 46 cool models (≤3600 K), switching to Toto cut the median log τ −4…0 RMS against MARCS from 28 K to 19 K, and the offset at log τ −5 from +69 K to +14 K. MARCS uses the independent Plez (1998) TiO list. Adding ZrO (ZorrO, 47.7 million transitions; MARCS includes ZrO) changed the cool models little on average.
 
 The `--exomol-xsec` files are ExoMol's precomputed cross-sections (www.exomol.com, "opacity" data type, TauREx format, R = 15 000 over 0.3–50 µm, 100–3400 K). They are interpolated onto the sampling grid at P = 10^2.5 dyn cm⁻²; outside 100–3400 K the nearest temperature is used. They are used where a line list is too large to handle directly (C₂H₂ and C₃ have 4–5 billion transitions) and for H₂O. The Synspec `H2O-8` list leaves out the weak lines, and on a 3200 K giant the full POKAZATEL list raises κ_Ross in the upper layers by about 15%.
 
@@ -170,6 +176,10 @@ The models span T_eff 2800–5500 K, log g 0–3, [M/H] +0.5 to −2.5, and alph
 The median Δlog Pg is +0.005, and the median flux error is 0.05%. The cool models run warm in the outer layers, by a median of +93 K at log τ −5.
 
 ### Solver options
+
+- Warm low-gravity models (T_eff > 4500 K, log g < 1) blend in a 5000 K, log g 0 starting template. Their outer layers are cooler relative to T_eff, and from the 4500 K, log g 2 template, 5000/0.0 settled about 900 K too hot there. The convection-zone integration also damps layers whose change flips sign.
+- The chemistry is extrapolated to 20 000 K (`Thermochemistry(extend_to=...)`): partition functions as power laws, molecular log K_p linearly in 1/T, with no second ions. The 5500/0.0 references jump from 9340 K to 13 920 K at their bottom point (log τ = 2), while P_g falls inward. Down to log τ 1.8 our models agree with them to within 23–140 K.
+- Speed: one full-resolution iteration takes about 30 s on four cores. The 52 continuum components are summed in a single Numba kernel, and the chemistry warm-starts from the previous solution at the same temperature.
 
 - `--limiter hybrid` (default): the Newton step is scaled globally, but never below 0.3. Layers that still exceed the 5% limit are clipped one by one. `global` was the old behaviour.
 - `--deep-start convective --fconv-threshold 0.3` (default): the inward integration of the convection zone starts where convection carries 30% of the flux. `tau` starts it at τ = 3.
