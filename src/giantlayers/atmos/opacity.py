@@ -181,7 +181,7 @@ class Opacity:
     """Continuum + line opacity for a given abundance mixture."""
 
     def __init__(self, tables_dir, abundances, chemistry=None, species=None, lines=None):
-        self.chemistry = chemistry or Thermochemistry()
+        self.chemistry = chemistry or Thermochemistry(extend_to=20000.0)
         self.lines = lines if lines is not None else LineTables(tables_dir, species)
         self.wavelengths = self.lines.wavelengths
         self.continuum = Continuum(self.wavelengths)

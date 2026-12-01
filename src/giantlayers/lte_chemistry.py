@@ -29,7 +29,12 @@ class GasState:
 class Thermochemistry:
     """Tabulated ionization and neutral molecular equilibrium data."""
 
-    def __init__(self, path=None):
+    def __init__(self, path=None, extend_to=None):
+        """``extend_to`` (K) extrapolates the tables beyond their last
+        temperature (10 000 K for Barklem & Collet): partition functions as
+        power laws in T from the last two points, and molecular log Kp
+        linearly in 1/T.  Only neutral and singly ionized atoms are in the
+        network, so above ~15 000 K second ionization is missing."""
         if path is None:
             path = DEFAULT_TABLE
         elif not isinstance(path, Path):
@@ -39,6 +44,35 @@ class Thermochemistry:
         self.temperatures = values["temperatures"]
         self.atoms = values["atoms"]
         self.molecules = values["molecules"]
+        if extend_to is not None and extend_to > self.temperatures[-1]:
+            self._extend(float(extend_to))
+
+    def _extend(self, top, step=2000.0):
+        temps = list(self.temperatures)
+        t1, t2 = temps[-2], temps[-1]
+        new = []
+        t = t2
+        while t < top:
+            t = min(t + step, top)
+            new.append(t)
+
+        def power_law(values):
+            values = list(values)
+            slope = max(0.0, math.log(values[-1] / values[-2]) / math.log(t2 / t1))
+            return values + [values[-1] * (x / t2)**slope for x in new]
+
+        def inverse_t(values):
+            values = list(values)
+            slope = (values[-1] - values[-2]) / (1 / t2 - 1 / t1)
+            return values + [values[-1] + slope * (1 / x - 1 / t2) for x in new]
+
+        self.atoms = {name: dict(data, neutral_q=power_law(data["neutral_q"]),
+                                 ion_q=power_law(data["ion_q"]))
+                      for name, data in self.atoms.items()}
+        self.molecules = {name: dict(data, q=power_law(data["q"]),
+                                     log10_kp_cgs=inverse_t(data["log10_kp_cgs"]))
+                          for name, data in self.molecules.items()}
+        self.temperatures = temps + new
 
     def solve(self, temperature, gas_pressure, abundances, tolerance=1e-10, initial=None):
         """Solve element conservation, charge neutrality and the ideal-gas law.

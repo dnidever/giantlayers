@@ -124,3 +124,19 @@ def test_exomol_line_reader(tmp_path):
     np.testing.assert_allclose(10**lines["log_gf"], [1.4992 * 6 * 10.0 / 1000.0**2,
                                                      1.4992 * 4 * 1e7 / 20000.0**2])
     np.testing.assert_allclose(lines["lower_ev"], [0.0, 0.0])
+
+
+def test_chemistry_extension():
+    from giantlayers.lte_chemistry import Thermochemistry
+    base = Thermochemistry()
+    ext = Thermochemistry(extend_to=20000.0)
+    assert ext.temperatures[:len(base.temperatures)] == base.temperatures
+    assert ext.temperatures[-1] == 20000.0
+    ab = {"H": 12.0, "He": 10.93, "C": 8.39, "N": 7.78, "O": 8.66, "Fe": 7.45}
+    for t in (4000.0, 9500.0):
+        a, b = base.solve(t, 1e3, ab), ext.solve(t, 1e3, ab)
+        assert a.electron_density == pytest.approx(b.electron_density, rel=1e-9)
+    hot = ext.solve(15000.0, 1e3, ab)
+    n = hot.number_densities
+    assert n["H+"] > n["H"]                      # hydrogen mostly ionized
+    assert hot.partition_functions["Fe"] > base.solve(10000.0, 1e3, ab).partition_functions["Fe"]

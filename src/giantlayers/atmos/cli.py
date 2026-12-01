@@ -31,13 +31,16 @@ def _abundances(args, chemistry):
     return ab
 
 
+CHEMISTRY_TOP = 20000.0   # K; Barklem & Collet tables end at 10 000 K
+
+
 def build_tables(args):
     from ..lte_chemistry import Thermochemistry
     from . import linetables as lt
     from .hydrogen import build_species_hydrogen
     from .linelists import read_kurucz_molecular, read_synspec, split_species
 
-    chem = Thermochemistry()
+    chem = Thermochemistry(extend_to=CHEMISTRY_TOP)
     ab = _abundances(args, chem)
     grid = lt.wavelength_grid(resolution=args.resolution)
     out = Path(args.output)
@@ -97,7 +100,7 @@ def compute_model(args):
     from .model import Atmosphere, Settings, _default_grid, computation_grid
     from .opacity import Opacity
 
-    chem = Thermochemistry()
+    chem = Thermochemistry(extend_to=CHEMISTRY_TOP)
     ab = _abundances(args, chem)
     op = Opacity(args.tables, ab, chem)
     spherical = args.mass > 0

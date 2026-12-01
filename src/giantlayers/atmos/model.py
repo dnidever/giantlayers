@@ -286,7 +286,7 @@ class Atmosphere:
             grad = math.log(T[i + 1] / T[i]) / dlnP
             nabla[i] = grad
             try:
-                rho, cp, q, ad = self.enthalpy.derivatives(min(Ti, 9990.0), Pi, self.abundances,
+                rho, cp, q, ad = self.enthalpy.derivatives(min(Ti, self.chem.temperatures[-1] - 10.0), Pi, self.abundances,
                                                           include_radiation=True)
             except ValueError:
                 continue
@@ -464,7 +464,7 @@ class Atmosphere:
                 ki = math.sqrt(kap[i] * kk)
                 gi = math.sqrt(g[i] * g[k])
                 try:
-                    rho_i, cp, q, ad = self.enthalpy.derivatives(min(ti, 9990.0), pgi, self.abundances,
+                    rho_i, cp, q, ad = self.enthalpy.derivatives(min(ti, self.chem.temperatures[-1] - 10.0), pgi, self.abundances,
                                                                  include_radiation=True)
                 except ValueError:
                     rho_i, cp, q, ad = None, None, None, None
