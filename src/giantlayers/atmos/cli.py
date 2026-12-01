@@ -94,6 +94,16 @@ def build_tables(args):
         print(f"{name:6s} ExoMol cross-sections from {path}", flush=True)
 
 
+def _residual(atm):
+    """How far an iterated model is from convergence (K); 0 if converged."""
+    if atm.converged:
+        return 0.0
+    if not atm.history:
+        return float("inf")
+    h = atm.history[-1]
+    return max(h["max_dT"], h["max_dT_undamped"])
+
+
 def compute_model(args):
     from ..lte_chemistry import Thermochemistry
     from .export import write_marcs
@@ -152,9 +162,19 @@ def compute_model(args):
                          limiter=args.limiter, deep_start=args.deep_start,
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
-            atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
-            atm.iterate(args.iterations, tol_T=args.tolerance)
-            failed = None
+            retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
+            try:
+                retry.iterate(args.iterations, tol_T=args.tolerance)
+                retry_failed = None
+            except RuntimeError as err:
+                retry_failed = err
+            # Keep whichever attempt ended closer to convergence: a first
+            # attempt that stopped just short of the tolerance must not be
+            # replaced by a worse continued one.
+            if retry_failed is None and (failed is not None or _residual(retry) <= _residual(atm)):
+                atm, failed = retry, None
+            else:
+                print("continued model is no better; keeping the first attempt", flush=True)
     if failed is not None:
         raise failed
     if args.output is None:
