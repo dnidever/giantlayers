@@ -22,7 +22,7 @@ def _abundances(args, chemistry):
         ab = json.load(open(path))
     alpha_elements = {"O", "Ne", "Mg", "Si", "S", "Ar", "Ca", "Ti"}
     for e in list(ab):
-        if e in ("H", "He"):
+        if e in ("H", "He") or ab[e] <= -99.0:   # MARCS marks absent elements with −100
             continue
         ab[e] += args.metallicity + (args.alpha if e in alpha_elements else 0.0)
     for item in args.set or []:

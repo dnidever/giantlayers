@@ -97,7 +97,8 @@ def _abundance_vector(atm):
     for element, data in atm.chem.atoms.items():
         z = data["atomic_number"]
         if z <= 92 and element in atm.abundances:
-            vec[z - 1] = round(float(atm.abundances[element]), 2)
+            # the fixed-width 7.2f columns hold values down to −99.99
+            vec[z - 1] = max(round(float(atm.abundances[element]), 2), -99.99)
     vec[0] = 12.0
     return vec
 
