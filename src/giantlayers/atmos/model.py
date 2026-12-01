@@ -596,7 +596,12 @@ class Atmosphere:
             self.hydrostatic(sweeps=10)
         for it in range(n_iter):
             t0 = time.time()
-            self.radiation(formal_iterations)
+            try:
+                self.radiation(formal_iterations)
+            except ValueError as err:
+                if "NaN" not in str(err):
+                    raise
+                raise RuntimeError(f"non-finite opacities or state in the radiation step ({err})") from err
             # Diagnostic only: g_rad > g in some layer of an intermediate
             # structure does not mean that no hydrostatic solution exists
             # (5500 K, log g 0 models pass through g_rad/g ≈ 2 and converge).
@@ -604,9 +609,15 @@ class Atmosphere:
             self.convection()
             dT = self.correction()
             dT = self._oscillation_damping(dT)
+            if not np.all(np.isfinite(dT)):
+                raise RuntimeError("the temperature correction is non-finite (singular "
+                                   "linearization); max g_rad/g = "
+                                   f"{self.eddington_ratio:.2f}")
             self.T = self.T + dT
             self.T = np.maximum(self.T, 1000.0)
             self.hydrostatic()
+            if not (np.all(np.isfinite(self.Pg)) and np.all(np.isfinite(self.T))):
+                raise RuntimeError("hydrostatic equilibrium produced non-finite pressures")
             deep_raw = 0.0
             if self.s.deep_integration and self._kc < len(self.T):
                 T_before = self.T.copy()
