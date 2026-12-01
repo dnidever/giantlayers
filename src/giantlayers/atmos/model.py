@@ -64,7 +64,8 @@ class Settings:
     relax: float = 1.0                # factor applied to the Newton ΔT
     flux_tol: float = 5e-3            # convergence also needs max |flux error| below this
     flux_tol_all: float = 2e-2        # ... and the total (radiative + convective) flux error at
-                                      # every depth, including the RE rows, below this
+                                      # every depth with τ ≥ switch_min_tau, including the RE rows
+                                      # (MLT blips in the outermost layers are ignored, as in the split)
     limiter: str = "hybrid"           # "global" (scale the whole step), "layer" or "hybrid"    # material above the top layer (τ_λ = τ_R χ_λ/χ_R)
     n_mu: int = 8
 
@@ -659,7 +660,7 @@ class Atmosphere:
             L = self.last
             info = dict(iteration=it, max_dT=float(np.max(np.abs(dT))),
                         flux_err=float(np.max(np.abs(L["ferr"][L["k0"]:]))) if L["k0"] < len(L["ferr"]) else 0.0,
-                        flux_err_all=float(np.max(np.abs(L["ferr"]))),
+                        flux_err_all=float(np.max(np.abs(L["ferr"][L["tau_if"] >= self.s.switch_min_tau]), initial=0.0)),
                         re_err=float(np.max(np.abs(L["re"][:L["k0"]]))), scale=L["scale"],
                         max_dT_undamped=max(float(np.max(np.abs(self._raw_dT[:self._kc]))) if self._kc > 0 else 0.0,
                                             deep_raw),
