@@ -196,6 +196,7 @@ class Atmosphere:
             depth = old + relax * (depth - old)
         if self.s.spherical:
             # keep r > 0 and the outer extension bounded (g ≥ g_ref/16)
+            self._extension_clipped = bool(np.any(depth <= -3.0 * self.radius_ref))
             depth = np.clip(depth, -3.0 * self.radius_ref, 0.9 * self.radius_ref)
         self.depth = depth
         if self.s.spherical:
@@ -249,8 +250,11 @@ class Atmosphere:
             edd = float(np.max(self.grad / self.local_gravity()))
             raise RuntimeError("depth scale collapsed (layers with zero or negative thickness); "
                                f"max g_rad/g = {edd:.2f}" +
-                               (" - radiation pressure exceeds gravity (super-Eddington), "
-                                "no hydrostatic solution" if edd >= 1 else ""))
+                               (" - radiation pressure exceeds gravity (super-Eddington) in the "
+                                "current structure" if edd >= 1 else "") +
+                               (" - the hydrostatic atmosphere extends beyond 3 stellar radii "
+                                "(effectively unbound)" if getattr(self, "_extension_clipped", False)
+                                else ""))
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical)
         # radiative acceleration and pressure
@@ -593,13 +597,10 @@ class Atmosphere:
         for it in range(n_iter):
             t0 = time.time()
             self.radiation(formal_iterations)
-            # Radiation pressure above gravity below the top layer means no
-            # static atmosphere exists; stop with a clear message if it persists.
-            edd = float(np.max((self.grad / self.local_gravity())[1:]))
-            self._edd_count = getattr(self, "_edd_count", 0) + 1 if edd >= 1.0 else 0
-            if self._edd_count >= 3:
-                raise RuntimeError(f"super-Eddington: g_rad/g = {edd:.2f} below the top layer for "
-                                   "3 iterations; no hydrostatic solution at this Teff/log g")
+            # Diagnostic only: g_rad > g in some layer of an intermediate
+            # structure does not mean that no hydrostatic solution exists
+            # (5500 K, log g 0 models pass through g_rad/g ≈ 2 and converge).
+            self.eddington_ratio = float(np.max((self.grad / self.local_gravity())[1:]))
             self.convection()
             dT = self.correction()
             dT = self._oscillation_damping(dT)
@@ -632,7 +633,8 @@ class Atmosphere:
                 kmax = int(np.argmax(np.abs(dT)))
                 print(f"it {it:2d} max|dT| {info['max_dT']:7.2f} K at k={kmax}  flux err {info['flux_err']:.2e}  "
                       f"RE err {info['re_err']:.2e}  undamped {info['max_dT_undamped']:.2f} K  damp {info['scale']:.2f}  {info['seconds']:.0f}s  "
-                      f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}  k0 {L['k0']} kc {self._kc}",
+                      f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}  k0 {L['k0']} kc {self._kc}"
+                      f"  g_rad/g {self.eddington_ratio:.2f}",
                       flush=True)
             # Converged only if the undamped Newton step is small too, so
             # that damping cannot make a stalled model look converged.
