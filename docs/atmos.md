@@ -152,6 +152,31 @@ With the truncated Synspec H₂O list, 3200 / 1.0 was 49 K RMS off, with P_g 0.0
 
 The 3500 / 1.0, [C/M] = +0.5 model (C/O = 1.7) now converges in 5 iterations from the carbon-star template. It is still 144 K RMS (max 362 K) off MARCS over log τ −4…0, and its top layer is 261 K too hot. On the MARCS structure our κ_Ross is 1.3–3 times MARCS's in the upper layers, mostly from C₂, C₂H₂ and C₃. So the carbon-molecule data (ExoMol versus the Jørgensen lists MARCS uses) and probably the polyatomic chemistry differ. Carbon-star models should be treated as approximate.
 
+## Validation on 100 APOGEE MARCS models
+
+The models span T_eff 2800–5500 K, log g 0–3, [M/H] +0.5 to −2.5, and alpha and carbon variants. They were run at full resolution, with up to 40 iterations and the default solver options. A model counts as converged when both the applied and the undamped max |ΔT| are below 2 K.
+
+- **Converged:** 94 of 100, and 37 of 39 at T_eff ≤ 3300 K.
+- **Not converged:** four 5000 K, log g 0 models, plus 2800/3.0 and 3000/2.0, which were still decreasing at the limit.
+
+| Group (log τ −4…0) | n | Median RMS | Max RMS |
+|---|---|---|---|
+| All | 94 | 20.4 K | 59.3 K |
+| ≤ 3300 K | 37 | 29.5 K | 59.3 K |
+| 3600 K | 11 | 26.5 K | 40.7 K |
+| 4000–4500 K | 23 | 9.8 K | 23.0 K |
+| ≥ 5000 K | 23 | 12.1 K | 28.5 K |
+
+The median Δlog Pg is +0.005, and the median flux error is 0.05%. The cool models run warm in the outer layers, by a median of +93 K at log τ −5.
+
+### Solver options
+
+- `--limiter hybrid` (default): the Newton step is scaled globally, but never below 0.3. Layers that still exceed the 5% limit are clipped one by one. `global` was the old behaviour.
+- `--deep-start convective --fconv-threshold 0.3` (default): the inward integration of the convection zone starts where convection carries 30% of the flux. `tau` starts it at τ = 3.
+- Spherical hydrostatics first converge the plane-parallel structure, then under-relax r(τ).
+- The switch between RE and flux equations only moves upward.
+- Layers whose correction changes sign are damped individually.
+
 ## Known differences from MARCS
 
 * **Opacity.** κ_Ross at the MARCS structure is 4–8% below MARCS, but within ±5% of Kurucz's ATLAS9 Rosseland tables (−3% at 5000 K, −5% at 7000 K).
