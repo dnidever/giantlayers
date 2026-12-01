@@ -50,6 +50,7 @@ class Settings:
     re_switch_tau: float = 1.0        # RE rows above, flux rows below
     switch_fconv: float = 1e-3        # convective flux fraction that moves the RE/flux split up
     switch_min_tau: float = 1e-3      # ... but never above this τ
+    re_convective: bool = False       # RE rows include the convective flux divergence
     max_dlnT: float = 0.05
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
@@ -62,6 +63,8 @@ class Settings:
     deep_integration: bool = True     # integrate T and P inward in the convective zone
     relax: float = 1.0                # factor applied to the Newton ΔT
     flux_tol: float = 5e-3            # convergence also needs max |flux error| below this
+    flux_tol_all: float = 2e-2        # ... and the total (radiative + convective) flux error at
+                                      # every depth, including the RE rows, below this
     limiter: str = "hybrid"           # "global" (scale the whole step), "layer" or "hybrid"    # material above the top layer (τ_λ = τ_R χ_λ/χ_R)
     n_mu: int = 8
 
@@ -360,6 +363,25 @@ class Atmosphere:
         for k in range(k0):
             A[k] = rt["dRE"][k] / rt["norm"][k]
             b[k] = -rt["RE"][k] / rt["norm"][k]
+        if self.s.re_convective and k0 > 0:
+            # Energy balance with convection: Σ w κ (J − B) = (1/ρ) dH_conv/dr,
+            # so convective flux above the RE/flux split is not ignored.
+            rr = self.radius if self.s.spherical else -self.depth
+            r_if = 0.5 * (rr[:-1] + rr[1:])
+            rho = rt["rho"]
+            for k in range(min(k0, n - 1)):
+                r_up = rr[0] if k == 0 else r_if[k - 1]
+                dr = r_up - r_if[k]
+                if not dr > 0:
+                    continue
+                c = 1.0 / (rho[k] * dr * rt["norm"][k])
+                h_up = Hc[k - 1] if k > 0 else 0.0
+                b[k] += (h_up - Hc[k]) * c
+                if k > 0:
+                    A[k, k - 1] -= cv["dFa"][k - 1] / (4 * math.pi) * c
+                    A[k, k] -= cv["dFb"][k - 1] / (4 * math.pi) * c
+                A[k, k] += cv["dFa"][k] / (4 * math.pi) * c
+                A[k, k + 1] += cv["dFb"][k] / (4 * math.pi) * c
         for k in range(k0, n):
             i = k - 1
             row = rt["dF"][i].copy()
@@ -637,6 +659,7 @@ class Atmosphere:
             L = self.last
             info = dict(iteration=it, max_dT=float(np.max(np.abs(dT))),
                         flux_err=float(np.max(np.abs(L["ferr"][L["k0"]:]))) if L["k0"] < len(L["ferr"]) else 0.0,
+                        flux_err_all=float(np.max(np.abs(L["ferr"]))),
                         re_err=float(np.max(np.abs(L["re"][:L["k0"]]))), scale=L["scale"],
                         max_dT_undamped=max(float(np.max(np.abs(self._raw_dT[:self._kc]))) if self._kc > 0 else 0.0,
                                             deep_raw),
@@ -644,7 +667,7 @@ class Atmosphere:
             self.history.append(info)
             if verbose:
                 kmax = int(np.argmax(np.abs(dT)))
-                print(f"it {it:2d} max|dT| {info['max_dT']:7.2f} K at k={kmax}  flux err {info['flux_err']:.2e}  "
+                print(f"it {it:2d} max|dT| {info['max_dT']:7.2f} K at k={kmax}  flux err {info['flux_err']:.2e} (all {info['flux_err_all']:.1e})  "
                       f"RE err {info['re_err']:.2e}  undamped {info['max_dT_undamped']:.2f} K  damp {info['scale']:.2f}  {info['seconds']:.0f}s  "
                       f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}  k0 {L['k0']} kc {self._kc}"
                       f"  g_rad/g {self.eddington_ratio:.2f}",
@@ -653,7 +676,8 @@ class Atmosphere:
             # that damping cannot make a stalled model look converged.
             # ... and only once the flux is conserved to flux_tol.
             if (info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
-                    and info["flux_err"] < self.s.flux_tol):
+                    and info["flux_err"] < self.s.flux_tol
+                    and info["flux_err_all"] < self.s.flux_tol_all):
                 self.converged = True
                 break
             if (give_up_after is not None and it + 1 >= give_up_after

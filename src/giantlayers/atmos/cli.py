@@ -129,6 +129,7 @@ def compute_model(args):
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                  limiter=args.limiter, deep_start=args.deep_start,
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
+                 re_convective=args.re_convective,
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
     start_grid = _start_grid_path(getattr(args, "start_grid", None))
@@ -173,6 +174,7 @@ def compute_model(args):
                          spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                          limiter=args.limiter, deep_start=args.deep_start,
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
+                 re_convective=args.re_convective,
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
             retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
@@ -281,6 +283,8 @@ def main(argv=None):
                    help="convective flux fraction that starts it (with --deep-start convective)")
     m.add_argument("--switch-fconv", type=float, default=1e-3,
                    help="convective flux fraction above which flux equations replace RE")
+    m.add_argument("--re-convective", action="store_true",
+                   help="include the convective flux divergence in the radiative-equilibrium rows")
     m.add_argument("--switch-min-tau", type=float, default=1e-3,
                    help="flux equations are never used above this Rosseland τ")
     m.add_argument("--start-grid", default="auto",
