@@ -192,3 +192,43 @@ def read_kurucz_molecular(path):
         "gamma_rad": np.zeros(n), "gamma_stark": np.zeros(n), "gamma_vdw": np.zeros(n),
         "molecular": True, "upper_ev": None,
     }
+
+
+def read_exomol(states_path, trans_path, nuclear_spin_degeneracy=1.0, chunksize=5_000_000,
+                wavelength_range=(1000.0, 2.2e5)):
+    """Read an ExoMol line list (``.states`` + ``.trans``, ``.bz2`` allowed).
+
+    Returns the same dict as the other readers.  gf follows from the
+    Einstein A:  g_l f = 1.4992 g_u A / ν²  (ν in cm⁻¹), with the ExoMol
+    total degeneracy divided by the nuclear-spin factor so that it matches
+    partition functions that exclude nuclear spin (as in Barklem & Collet).
+    """
+    import pandas as pd
+    states = pd.read_csv(states_path, sep=r"\s+", header=None, usecols=[0, 1, 2],
+                         names=["i", "E", "g"], dtype={"i": np.int64, "E": float, "g": float})
+    n_states = int(states["i"].max()) + 1
+    energy = np.full(n_states, np.nan)
+    degeneracy = np.zeros(n_states)
+    energy[states["i"].to_numpy()] = states["E"].to_numpy()
+    degeneracy[states["i"].to_numpy()] = states["g"].to_numpy() / nuclear_spin_degeneracy
+    del states
+    out = {"wavelength": [], "log_gf": [], "lower_ev": []}
+    lo, hi = wavelength_range
+    for chunk in pd.read_csv(trans_path, sep=r"\s+", header=None, usecols=[0, 1, 2],
+                             names=["u", "l", "A"], chunksize=chunksize,
+                             dtype={"u": np.int64, "l": np.int64, "A": float}):
+        u = chunk["u"].to_numpy()
+        l = chunk["l"].to_numpy()
+        nu = energy[u] - energy[l]
+        lam = 1e8 / np.where(nu > 0, nu, np.nan)
+        keep = np.isfinite(lam) & (lam > lo) & (lam < hi) & (chunk["A"].to_numpy() > 0)
+        a = chunk["A"].to_numpy()[keep]
+        gf = 1.4992 * degeneracy[u[keep]] * a / nu[keep]**2
+        out["wavelength"].append(lam[keep])
+        out["log_gf"].append(np.log10(gf))
+        out["lower_ev"].append(energy[l[keep]] * CM_TO_EV)
+    lines = {k: np.concatenate(v) for k, v in out.items()}
+    n = len(lines["wavelength"])
+    lines.update({"gamma_rad": np.zeros(n), "gamma_stark": np.zeros(n), "gamma_vdw": np.zeros(n),
+                  "molecular": True, "upper_ev": None})
+    return lines

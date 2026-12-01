@@ -57,12 +57,20 @@ def build_tables(args):
                 merged[name] = [p for p in merged.get(name, []) if p.get("_kurucz")]
             part["_kurucz"] = True
             merged.setdefault(name, []).append(part)
+    for spec in args.exomol_lines or []:
+        # SPECIES=STATES,TRANS[,g_ns]; replaces any other list for that species
+        from .linelists import read_exomol
+        name, files = spec.split("=", 1)
+        parts = files.split(",")
+        gns = float(parts[2]) if len(parts) > 2 else 1.0
+        lines = read_exomol(parts[0], parts[1], nuclear_spin_degeneracy=gns)
+        merged[name] = [{k: lines[k] for k in keys if lines[k] is not None}]
     known = set(chem.atoms) | {a + "+" for a in chem.atoms} | set(chem.molecules)
     skipped = sorted(n for n in merged if n not in known)
     if skipped:
         print("no partition function, skipped: " + " ".join(skipped), flush=True)
     for name, parts in sorted(merged.items()):
-        if name not in known:
+        if name not in known or (args.only and name not in args.only):
             continue
         common = set.intersection(*(set(p) for p in parts)) - {"_kurucz"}
         data = {k: np.concatenate([p[k] for p in parts]) for k in common}
@@ -75,6 +83,8 @@ def build_tables(args):
         print(f"{name:6s} {len(data['wavelength']):9d} lines  {time.time() - t0:6.1f} s", flush=True)
     for spec in args.exomol_xsec or []:
         name, path = spec.split("=", 1)
+        if args.only and name not in args.only:
+            continue
         from .xsec import build_species_xsec
         temps, logp, table, floor = build_species_xsec(path, grid)
         np.savez(out / f"{name}.npz", temps=temps, log_p=logp, log_sigma=table, grid=grid, floor=floor)
@@ -154,6 +164,10 @@ def main(argv=None):
                    help="Kurucz lists replace Synspec lists of the same molecule")
     t.add_argument("--exomol-xsec", nargs="*", metavar="SPECIES=FILE",
                    help="ExoMol xsec.TauREx.h5 cross-sections, e.g. C2H2=12C2-1H2__aCeTY.R15000_0.3-50mu.xsec.TauREx.h5")
+    t.add_argument("--exomol-lines", nargs="*", metavar="SPECIES=STATES,TRANS[,GNS]",
+                   help="ExoMol line list (.states, .trans, optional nuclear-spin degeneracy); "
+                        "replaces other lists for that species")
+    t.add_argument("--only", nargs="*", help="build tables only for these species")
     t.add_argument("--resolution", type=float, default=20000.0)
     t.add_argument("--output", required=True)
     t.set_defaults(func=build_tables)

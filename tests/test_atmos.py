@@ -112,3 +112,15 @@ def test_exomol_xsec_table(tmp_path):
     assert abs(table[k, 0, 2] - np.interp(temps[k], t, np.log10(sig[0, :, 0]))) < 1e-6
     assert table[-1, 0, 2] == pytest.approx(-20.0)         # clamped above 3000 K
     assert table[k, 0, 3] == -60.0                          # outside the ExoMol range
+
+
+def test_exomol_line_reader(tmp_path):
+    from giantlayers.atmos.linelists import read_exomol
+    (tmp_path / "x.states").write_text("1 0.000000 2 0\n2 1000.000000 6 1\n3 20000.0 4 1\n")
+    (tmp_path / "x.trans").write_text("2 1 10.0\n3 1 1.0e7\n3 2 0.0\n")
+    lines = read_exomol(tmp_path / "x.states", tmp_path / "x.trans")
+    assert len(lines["wavelength"]) == 2   # A = 0 dropped
+    np.testing.assert_allclose(lines["wavelength"], [1e5, 5000.0])
+    np.testing.assert_allclose(10**lines["log_gf"], [1.4992 * 6 * 10.0 / 1000.0**2,
+                                                     1.4992 * 4 * 1e7 / 20000.0**2])
+    np.testing.assert_allclose(lines["lower_ev"], [0.0, 0.0])
