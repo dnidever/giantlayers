@@ -140,3 +140,17 @@ def test_chemistry_extension():
     n = hot.number_densities
     assert n["H+"] > n["H"]                      # hydrogen mostly ionized
     assert hot.partition_functions["Fe"] > base.solve(10000.0, 1e3, ab).partition_functions["Fe"]
+
+
+def test_start_grid_interpolation(tmp_path):
+    from giantlayers.atmos.startgrid import LOG_TAU, StartGrid
+    params = np.array([[3000.0, 0.0, 0.0, 0.0, 0.0], [3500.0, 0.0, 0.0, 0.0, 0.0]])
+    ratios = np.array([np.full(len(LOG_TAU), 0.8), np.full(len(LOG_TAU), 0.9)], np.float32)
+    np.savez(tmp_path / "g.npz", params=params, ratios=ratios, log_tau=LOG_TAU,
+             names=np.array(["a", "b"]))
+    g = StartGrid(tmp_path / "g.npz")
+    T, d = g.start_temperature(np.array([-2.0, 0.0]), 3000.0, 0.0)
+    np.testing.assert_allclose(T, 2400.0)          # exact match uses that model
+    assert d == 0.0
+    T, d = g.start_temperature(np.array([0.0]), 3250.0, 0.0)
+    np.testing.assert_allclose(T, 3250.0 * 0.85, rtol=1e-6)   # equidistant: mean ratio

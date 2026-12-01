@@ -109,7 +109,15 @@ def compute_model(args):
                  limiter=args.limiter, deep_start=args.deep_start,
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
-    if args.start:
+    start_grid = getattr(args, "start_grid", None)
+    if start_grid and not args.start:
+        from .startgrid import SOLAR_C_MINUS_FE, StartGrid
+        cm = (ab.get("C", 8.39) - ab.get("Fe", 7.45)) - SOLAR_C_MINUS_FE
+        T, dist = StartGrid(start_grid).start_temperature(log_tau, args.teff, args.logg,
+                                                          args.metallicity, args.alpha, cm)
+        print(f"start interpolated from {start_grid} (nearest model at distance {dist:.2f})",
+              flush=True)
+    elif args.start:
         from ..marcs_writer import read_document
         m = read_document(args.start)
         lt0 = np.array([r[0] for r in m.structure])
@@ -238,11 +246,22 @@ def main(argv=None):
                    help="where the inward integration of the convection zone starts")
     m.add_argument("--fconv-threshold", type=float, default=0.3,
                    help="convective flux fraction that starts it (with --deep-start convective)")
+    m.add_argument("--start-grid", help="index (.npz from `startgrid`) of converged models whose "
+                   "interpolated T(τ) starts the iteration")
     m.add_argument("--continuation", type=int, default=2,
                    help="if a model fails, converge it at log g + step first (up to this many levels)")
     m.add_argument("--continuation-step", type=float, default=0.5)
     m.add_argument("--output", required=True)
     m.set_defaults(func=compute_model)
+
+    g = sub.add_parser("startgrid", help="index converged .mod files for --start-grid")
+    g.add_argument("models", nargs="+", help=".mod files (MARCS or GiantLayers)")
+    g.add_argument("--exclude", help="text file of file names to skip (e.g. hole substitutes)")
+    g.add_argument("--output", required=True)
+    g.set_defaults(func=lambda a: print(
+        "indexed", __import__("giantlayers.atmos.startgrid", fromlist=["x"]).build_index(
+            a.models, a.output,
+            [l.strip() for l in open(a.exclude)] if a.exclude else ()), "models"))
 
     args = p.parse_args(argv)
     args.func(args)
