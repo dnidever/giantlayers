@@ -281,10 +281,10 @@ def main(argv=None):
                    help="where the inward integration of the convection zone starts")
     m.add_argument("--fconv-threshold", type=float, default=0.3,
                    help="convective flux fraction that starts it (with --deep-start convective)")
-    m.add_argument("--switch-fconv", type=float, default=1e-3,
+    m.add_argument("--switch-fconv", type=float, default=2e-2,
                    help="convective flux fraction above which flux equations replace RE")
-    m.add_argument("--re-convective", action="store_true",
-                   help="include the convective flux divergence in the radiative-equilibrium rows")
+    m.add_argument("--no-re-convective", dest="re_convective", action="store_false",
+                   help="leave the convective flux divergence out of the radiative-equilibrium rows")
     m.add_argument("--switch-min-tau", type=float, default=1e-3,
                    help="flux equations are never used above this Rosseland τ")
     m.add_argument("--start-grid", default="auto",

@@ -48,9 +48,9 @@ class Settings:
     log_tau: np.ndarray = field(default_factory=lambda: None)
     hse_stride: int = 20              # sampling stride of the cheap κ_R used for HSE
     re_switch_tau: float = 1.0        # RE rows above, flux rows below
-    switch_fconv: float = 1e-3        # convective flux fraction that moves the RE/flux split up
+    switch_fconv: float = 2e-2        # convective flux fraction that moves the RE/flux split up
     switch_min_tau: float = 1e-3      # ... but never above this τ
-    re_convective: bool = False       # RE rows include the convective flux divergence
+    re_convective: bool = True        # RE rows include the convective flux divergence
     max_dlnT: float = 0.05
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
