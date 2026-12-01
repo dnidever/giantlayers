@@ -244,6 +244,13 @@ class Atmosphere:
         chiR = kr_full * rho
         chiR2 = self.op.rosseland(T + dT, res2["absorption"], res2["scattering"]) * res2["density"]
         dlnchi = (np.log(chi2) - np.log(chi) - (np.log(chiR2) - np.log(chiR))[:, None]) / dT[:, None]
+        steps = np.diff(radius) if self.s.spherical else np.diff(self.depth)
+        if not np.all(np.isfinite(radius)) or (np.any(steps >= 0) if self.s.spherical else np.any(steps <= 0)):
+            edd = float(np.max(self.grad / self.local_gravity()))
+            raise RuntimeError("depth scale collapsed (layers with zero or negative thickness); "
+                               f"max g_rad/g = {edd:.2f}" +
+                               (" - radiation pressure exceeds gravity (super-Eddington), "
+                                "no hydrostatic solution" if edd >= 1 else ""))
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical)
         # radiative acceleration and pressure
@@ -581,6 +588,13 @@ class Atmosphere:
         for it in range(n_iter):
             t0 = time.time()
             self.radiation(formal_iterations)
+            # Radiation pressure above gravity below the top layer means no
+            # static atmosphere exists; stop with a clear message if it persists.
+            edd = float(np.max((self.grad / self.local_gravity())[1:]))
+            self._edd_count = getattr(self, "_edd_count", 0) + 1 if edd >= 1.0 else 0
+            if self._edd_count >= 3:
+                raise RuntimeError(f"super-Eddington: g_rad/g = {edd:.2f} below the top layer for "
+                                   "3 iterations; no hydrostatic solution at this Teff/log g")
             self.convection()
             dT = self.correction()
             dT = self._oscillation_damping(dT)
@@ -591,6 +605,9 @@ class Atmosphere:
             if self.s.deep_integration and self._kc < len(self.T):
                 T_before = self.T.copy()
                 self.integrate_deep(self._kc)
+                if not np.all(np.isfinite(self.T)):
+                    raise RuntimeError("the convection-zone integration produced non-finite "
+                                       "temperatures (no consistent deep structure)")
                 deep_raw = float(np.max(np.abs(self.T - T_before)))
                 # The integration uses the transfer/diffusion flux ratio of the
                 # previous iteration; where that lags, the deep layers can swing
