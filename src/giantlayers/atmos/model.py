@@ -553,7 +553,7 @@ class Atmosphere:
         # damp: at most a factor 1.5 change of the gradient per iteration
         return float(np.clip(new, nab / 1.5, nab * 1.5))
 
-    def _oscillation_damping(self, dT, floor=0.1):
+    def _oscillation_damping(self, dT, floor=0.1, key="newton"):
         """Per-layer under-relaxation of corrections that flip sign.
 
         Strongly non-linear layers (the top layers of warm low-gravity
@@ -561,16 +561,15 @@ class Atmosphere:
         alternate.  A layer whose correction changes sign is damped by half,
         and the factor recovers by 1.5 per iteration while the sign holds."""
         n = len(dT)
-        prev = getattr(self, "_dT_prev", None)
-        w = getattr(self, "_layer_relax", None)
+        state = self.__dict__.setdefault("_osc_state", {})
+        prev, w = state.get(key, (None, None))
         if prev is None or len(prev) != n:
             w = np.ones(n)
         else:
             flip = (dT * prev < 0) & (np.abs(dT) > 0.5)
             w = np.where(flip, np.maximum(0.5 * w, floor), np.minimum(1.5 * w, 1.0))
-        self._layer_relax = w
         dT = dT * w
-        self._dT_prev = dT
+        state[key] = (dT, w)
         return dT
 
     # --------------------------------------------------------------- driver
@@ -590,6 +589,10 @@ class Atmosphere:
             if self.s.deep_integration and self._kc < len(self.T):
                 T_before = self.T.copy()
                 self.integrate_deep(self._kc)
+                # The integration uses the transfer/diffusion flux ratio of the
+                # previous iteration; where that lags, the deep layers can swing
+                # back and forth.  Damp layers whose change flips sign.
+                self.T = T_before + self._oscillation_damping(self.T - T_before, key="deep")
                 self.hydrostatic()
                 dT = dT + (self.T - T_before)
             L = self.last

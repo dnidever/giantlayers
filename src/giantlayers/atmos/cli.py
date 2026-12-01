@@ -113,7 +113,8 @@ def compute_model(args):
         teff0 = float(m.header[1].split()[0])
         T = np.interp(log_tau, lt0, np.array([r[3] for r in m.structure])) * args.teff / teff0
     else:
-        T = template_temperature(log_tau, args.teff, c_over_o=10 ** (ab.get("C", 8.39) - ab.get("O", 8.66)))
+        T = template_temperature(log_tau, args.teff, c_over_o=10 ** (ab.get("C", 8.39) - ab.get("O", 8.66)),
+                                     logg=args.logg)
     atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
     atm.iterate(args.iterations, tol_T=args.tolerance)
     if not args.native_grid and len(log_tau) != len(_default_grid()):
@@ -122,13 +123,16 @@ def compute_model(args):
     print(f"wrote {args.output}")
 
 
-def template_temperature(log_tau, teff, c_over_o=None):
+def template_temperature(log_tau, teff, c_over_o=None, logg=None):
     """Starting T(τ_R): line-blanketed giant templates scaled with Teff.
 
     Templates at 3000, 3500 and 4500 K are blended linearly in Teff. Cool,
     molecule-rich upper layers can have a hot and a cool radiative-equilibrium
     solution, so the start must already sit on the cool branch. For C/O > 1
     a carbon-star template is used, whose upper layers are cooler still.
+    Warm low-gravity models (T_eff ≳ 4500 K, log g < 1) blend in a 5000 K,
+    log g 0 template: their outer layers are cooler relative to T_eff, and a
+    start on the warmer 4500 K, log g 2 profile settles on a hot solution.
     """
     from importlib.resources import files
     root = files("giantlayers.data")
@@ -142,7 +146,13 @@ def template_temperature(log_tau, teff, c_over_o=None):
     tc = float(np.clip(teff, t_knots[0], t_knots[-1]))
     j = min(int(np.searchsorted(t_knots, tc, side="right")) - 1, len(knots) - 2)
     w = (tc - t_knots[j]) / (t_knots[j + 1] - t_knots[j])
-    return teff * ((1 - w) * ratios[j] + w * ratios[j + 1])
+    ratio = (1 - w) * ratios[j] + w * ratios[j + 1]
+    if logg is not None:
+        wg = float(np.clip(1.0 - logg, 0.0, 1.0) * np.clip((teff - 4500.0) / 500.0, 0.0, 1.0))
+        if wg > 0:
+            low = np.interp(log_tau, *np.loadtxt(root.joinpath("atmos_template_5000_g0.dat")).T[:2])
+            ratio = (1 - wg) * ratio + wg * low
+    return teff * ratio
 
 
 def main(argv=None):
