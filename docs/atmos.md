@@ -177,6 +177,7 @@ The median Δlog Pg is +0.005, and the median flux error is 0.05%. The cool mode
 
 ### Solver options
 
+- **Interpolated start:** `--start-grid INDEX` starts from the inverse-distance-weighted mean T(τ) of the 6 nearest converged models in (T_eff, log g, [M/H], [α/M], [C/M]); build an index with `giantlayers-atmos startgrid MODELS... --output index.npz`. The default `auto` uses an index shipped with the package when there is one, and otherwise the template (`none` forces the template). Continuation still applies if the interpolated start fails.
 - **Continuation:** if a model fails or stalls from the template, `giantlayers-atmos model` converges the same model at log g + 0.5 (`--continuation`, default 2 levels) and restarts from it. In cool, very low-gravity models the template is too hot in the upper layers, and the iteration can stall around a spurious warm bump. Restarting from a converged neighbour removed most of these stalls, and different starts converged to the same structure within 5 K.
 - **Radiation pressure:** g_rad/g is printed every iteration. g_rad > g in an intermediate structure does not by itself mean there is no solution. A collapsed depth scale (zero-thickness layers, or a hydrostatic extension beyond 3 stellar radii) stops the run with an error.
 
@@ -189,6 +190,21 @@ The median Δlog Pg is +0.005, and the median flux error is 0.05%. The cool mode
 - Spherical hydrostatics first converge the plane-parallel structure, then under-relax r(τ).
 - The switch between RE and flux equations only moves upward.
 - Layers whose correction changes sign are damped individually.
+
+## Models MARCS did not converge
+
+The APOGEE MARCS grid has 90 149 failed points out of 473 850. A random sample of 500 of them, plus 60 models just beyond the grid edges, was computed with the default options.
+
+| Starting structure | Sample of 500 | Extension (60) |
+|---|---|---|
+| Template only | 309 | – |
+| + log g continuation | 359 | 51 |
+| + interpolated start | 418 | 60 |
+
+- From the interpolated start, all 100 control models (50 of them removed from the index) converged in a median 6–8 iterations instead of 12. They match the template-started solutions to within 5.3 K at every depth.
+- No control converged from the template and failed from the interpolated start.
+- Whether a model converges does not depend on its distance to the nearest indexed model.
+- The remaining failures are mostly at T_eff < 3700 K and log g ≤ 0, plus hot (T_eff ≥ 7250 K, log g −0.5) models whose depth scale collapses under radiation pressure.
 
 ## Known differences from MARCS
 
