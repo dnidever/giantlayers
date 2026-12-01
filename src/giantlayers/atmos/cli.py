@@ -119,11 +119,44 @@ def compute_model(args):
         T = template_temperature(log_tau, args.teff, c_over_o=10 ** (ab.get("C", 8.39) - ab.get("O", 8.66)),
                                      logg=args.logg)
     atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
-    atm.iterate(args.iterations, tol_T=args.tolerance)
+    try:
+        atm.iterate(args.iterations, tol_T=args.tolerance,
+                    give_up_after=15 if (args.continuation > 0 and not args.start) else None)
+        failed = None
+    except RuntimeError as err:
+        failed = err
+    if (failed is not None or not atm.converged) and args.continuation > 0 and not args.start:
+        # Continuation in log g: low-gravity cool models started from the
+        # template can settle on a spurious hot structure in the upper
+        # layers.  Converge the model at log g + step (recursively), then
+        # restart from it.
+        import copy
+        why = f"error: {failed}" if failed is not None else "not converged"
+        print(f"{why}; continuing from log g = {args.logg + args.continuation_step:+.2f}", flush=True)
+        sub = copy.copy(args)
+        sub.logg = args.logg + args.continuation_step
+        sub.continuation = args.continuation - 1
+        sub.output = None
+        base = compute_model(sub)
+        if base is not None and base.converged:
+            s = Settings(teff=args.teff, logg=args.logg, mass=args.mass if spherical else 1.0,
+                         spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
+                         limiter=args.limiter, deep_start=args.deep_start,
+                         fconv_threshold=args.fconv_threshold)
+            T = np.interp(log_tau, base.log_tau, base.T)
+            atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
+            atm.iterate(args.iterations, tol_T=args.tolerance)
+            failed = None
+    if failed is not None:
+        raise failed
+    if args.output is None:
+        return atm
     if not args.native_grid and len(log_tau) != len(_default_grid()):
         atm.resample(_default_grid())
     write_marcs(atm, args.output, metallicity=args.metallicity, alpha=args.alpha)
     print(f"wrote {args.output}")
+    print("converged" if atm.converged else "NOT converged", flush=True)
+    return atm
 
 
 def template_temperature(log_tau, teff, c_over_o=None, logg=None):
@@ -205,6 +238,9 @@ def main(argv=None):
                    help="where the inward integration of the convection zone starts")
     m.add_argument("--fconv-threshold", type=float, default=0.3,
                    help="convective flux fraction that starts it (with --deep-start convective)")
+    m.add_argument("--continuation", type=int, default=2,
+                   help="if a model fails, converge it at log g + step first (up to this many levels)")
+    m.add_argument("--continuation-step", type=float, default=0.5)
     m.add_argument("--output", required=True)
     m.set_defaults(func=compute_model)
 

@@ -581,8 +581,13 @@ class Atmosphere:
         return dT
 
     # --------------------------------------------------------------- driver
-    def iterate(self, n_iter=20, tol_T=0.5, verbose=True, formal_iterations=2):
+    def iterate(self, n_iter=20, tol_T=0.5, verbose=True, formal_iterations=2, give_up_after=None):
+        """Iterate to convergence.  With ``give_up_after`` the loop stops early
+        (``converged`` stays False) once that many iterations have passed and
+        the undamped step is still above 100 K, so a caller can restart from
+        a better structure instead of spending the remaining iterations."""
         import time
+        self.converged = False
         if self.Pg is None:
             self.hydrostatic(sweeps=10)
         for it in range(n_iter):
@@ -634,6 +639,12 @@ class Atmosphere:
             # ... and only once the flux is conserved to flux_tol.
             if (info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
                     and info["flux_err"] < self.s.flux_tol):
+                self.converged = True
+                break
+            if (give_up_after is not None and it + 1 >= give_up_after
+                    and min(h["max_dT_undamped"] for h in self.history[-3:]) > 100.0):
+                if verbose:
+                    print(f"stalled after {it + 1} iterations (undamped step > 100 K)", flush=True)
                 break
         # final consistent state (diagnostics only; T is not changed)
         self.radiation(formal_iterations)
