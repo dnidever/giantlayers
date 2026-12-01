@@ -154,3 +154,12 @@ def test_start_grid_interpolation(tmp_path):
     assert d == 0.0
     T, d = g.start_temperature(np.array([0.0]), 3250.0, 0.0)
     np.testing.assert_allclose(T, 3250.0 * 0.85, rtol=1e-6)   # equidistant: mean ratio
+
+
+def test_start_grid_path_resolution():
+    from giantlayers.atmos.cli import _start_grid_path
+    assert _start_grid_path("none") is None
+    assert _start_grid_path(None) is None
+    assert _start_grid_path("idx.npz") == "idx.npz"
+    auto = _start_grid_path("auto")
+    assert auto is None or auto.endswith("atmos_startgrid.npz")

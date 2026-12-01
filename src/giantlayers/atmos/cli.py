@@ -94,6 +94,17 @@ def build_tables(args):
         print(f"{name:6s} ExoMol cross-sections from {path}", flush=True)
 
 
+def _start_grid_path(value):
+    """Resolve --start-grid: a path, 'auto' (packaged index if present) or 'none'."""
+    if value is None or str(value).lower() == "none":
+        return None
+    if str(value).lower() == "auto":
+        from importlib.resources import files
+        packaged = files("giantlayers.data") / "atmos_startgrid.npz"
+        return str(packaged) if packaged.is_file() else None
+    return value
+
+
 def _residual(atm):
     """How far an iterated model is from convergence (K); 0 if converged."""
     if atm.converged:
@@ -119,7 +130,7 @@ def compute_model(args):
                  limiter=args.limiter, deep_start=args.deep_start,
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
-    start_grid = getattr(args, "start_grid", None)
+    start_grid = _start_grid_path(getattr(args, "start_grid", None))
     if start_grid and not args.start:
         from .startgrid import SOLAR_C_MINUS_FE, StartGrid
         cm = (ab.get("C", 8.39) - ab.get("Fe", 7.45)) - SOLAR_C_MINUS_FE
@@ -266,8 +277,10 @@ def main(argv=None):
                    help="where the inward integration of the convection zone starts")
     m.add_argument("--fconv-threshold", type=float, default=0.3,
                    help="convective flux fraction that starts it (with --deep-start convective)")
-    m.add_argument("--start-grid", help="index (.npz from `startgrid`) of converged models whose "
-                   "interpolated T(τ) starts the iteration")
+    m.add_argument("--start-grid", default="auto",
+                   help="index (.npz from `startgrid`) of converged models whose interpolated T(τ) "
+                   "starts the iteration; 'auto' (default) uses the index shipped with the package "
+                   "if there is one, 'none' starts from the template")
     m.add_argument("--continuation", type=int, default=2,
                    help="if a model fails, converge it at log g + step first (up to this many levels)")
     m.add_argument("--continuation-step", type=float, default=0.5)
