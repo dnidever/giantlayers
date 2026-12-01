@@ -197,13 +197,19 @@ The APOGEE MARCS grid has 90 149 failed points out of 473 850. A random sample o
 
 | Starting structure | Sample of 500 | Extension (60) |
 |---|---|---|
-| Template only | 309 | – |
-| + log g continuation | 359 | 51 |
+| Template only | 309 | 43 |
+| + log g continuation and neighbour starts | 377 | 60 |
 | + interpolated start | 418 | 60 |
+| + two bootstrap rounds (converged models added to the index) | 429 | 60 |
+
+Counts accumulate over routes. "Converged" means the applied and undamped steps are below 2 K and the flux error below 0.5%.
 
 - From the interpolated start, all 100 control models (50 of them removed from the index) converged in a median 6–8 iterations instead of 12. They match the template-started solutions to within 5.3 K at every depth.
 - No control converged from the template and failed from the interpolated start.
 - Whether a model converges does not depend on its distance to the nearest indexed model.
+- Bootstrapping helps little after the first pass (10 more, 7 of them hot), so the remaining failures are not a starting-guess problem.
+- An index of our own 577 converged models works as well as one that adds 8 676 MARCS models (hold-out controls: 50 of 50 against 49 of 50, both a median of 8 iterations).
+- Of the 52 that do not converge, 42 stall in the upper layers (τ < 0.1), mostly metal-poor ([M/H] < −1.5) or carbon-rich models at 2800–3600 K, where molecules there respond sharply to T. g_rad/g is below 1 in 44 of them.
 - The remaining failures are mostly at T_eff < 3700 K and log g ≤ 0, plus hot (T_eff ≥ 7250 K, log g −0.5) models whose depth scale collapses under radiation pressure.
 
 ## Known differences from MARCS
