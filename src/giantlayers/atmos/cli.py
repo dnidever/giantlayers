@@ -181,7 +181,8 @@ def compute_model(args):
         T = template_temperature(log_tau, args.teff, c_over_o=10 ** (ab.get("C", 8.39) - ab.get("O", 8.66)),
                                      logg=args.logg)
     atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
-    if getattr(args, "skip_first_attempt", False) and args.continuation > 0:
+    skipped = bool(getattr(args, "skip_first_attempt", False) and args.continuation > 0)
+    if skipped:
         # retry run: the first attempt is known to fail; go straight to continuation
         failed = RuntimeError("first attempt skipped (--skip-first-attempt)")
     else:
@@ -226,6 +227,11 @@ def compute_model(args):
                 atm, failed = retry, None
             else:
                 print("continued model is no better; keeping the first attempt", flush=True)
+                if skipped:
+                    failed = retry_failed or RuntimeError(
+                        "not converged after log g continuation (first attempt skipped)")
+        elif skipped:
+            failed = RuntimeError("log g continuation did not converge (first attempt skipped)")
     if failed is not None:
         raise failed
     if args.output is None:
