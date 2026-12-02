@@ -99,12 +99,55 @@ class Thermochemistry:
                 raise
             # A warmer solution supplies a starting point for molecule-rich
             # states in which an atomic gas is a poor initial approximation.
-            state = self._solve_equilibrium(start, gas_pressure, abundances, tolerance, None)
-            steps = math.ceil((start-temperature)/75.0)
-            for i in range(1, steps+1):
-                t = start + (temperature-start)*(i/steps)
-                state = self._solve_equilibrium(t, gas_pressure, abundances, tolerance, state)
-            return state
+            try:
+                state = self._solve_equilibrium(start, gas_pressure, abundances, tolerance, None)
+                steps = math.ceil((start-temperature)/75.0)
+                for i in range(1, steps+1):
+                    t = start + (temperature-start)*(i/steps)
+                    state = self._solve_equilibrium(t, gas_pressure, abundances, tolerance, state)
+                return state
+            except RuntimeError:
+                if not self._near_unit_c_over_o(abundances):
+                    raise
+                return self._solve_c_over_o_continuation(temperature, gas_pressure, abundances,
+                                                         tolerance)
+
+    @staticmethod
+    def _near_unit_c_over_o(abundances, width=0.15):
+        c, o = abundances.get("C"), abundances.get("O")
+        return c is not None and o is not None and abs(c - o) < width
+
+    def _solve_c_over_o_continuation(self, temperature, gas_pressure, abundances, tolerance,
+                                     offset=0.3, steps=12):
+        """C/O ≈ 1 in cool gas is stiff: nearly all C and O are in CO, and the free C
+        and O change by orders of magnitude with which one is in excess.  Solve with
+        C moved away from O and walk it back in small steps."""
+        target = abundances["C"]
+        side = -1.0 if target <= abundances["O"] else 1.0
+        try:
+            return self._walk_c(temperature, gas_pressure, abundances, tolerance,
+                                abundances["O"] + side * offset, steps)
+        except RuntimeError:
+            # the CO-saturation crossover can fold: approach from the other side
+            return self._walk_c(temperature, gas_pressure, abundances, tolerance,
+                                abundances["O"] - side * offset, steps)
+
+    def _walk_c(self, temperature, gas_pressure, abundances, tolerance, c, steps):
+        target = abundances["C"]
+        state = self.solve(temperature, gas_pressure, {**abundances, "C": c}, tolerance)
+        step = (target - c) / steps
+        while c != target:
+            nxt = target if abs(target - c) <= abs(step) else c + step
+            try:
+                state = self._solve_equilibrium(temperature, gas_pressure,
+                                                {**abundances, "C": nxt}, tolerance, state)
+                c = nxt
+                step *= 1.5
+            except RuntimeError:
+                step *= 0.5
+                if abs(step) < 1e-5:
+                    raise
+        return state
 
     def _solve_compiled(self, temperature, particles, abundances, tolerance, initial, elements,
                         e_index, ratios, abundance_ratios, species, atomic_only, q, masses,
