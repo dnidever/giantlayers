@@ -181,12 +181,16 @@ def compute_model(args):
         T = template_temperature(log_tau, args.teff, c_over_o=10 ** (ab.get("C", 8.39) - ab.get("O", 8.66)),
                                      logg=args.logg)
     atm = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
-    try:
-        atm.iterate(args.iterations, tol_T=args.tolerance,
-                    give_up_after=_give_up(args))
-        failed = None
-    except RuntimeError as err:
-        failed = err
+    if getattr(args, "skip_first_attempt", False) and args.continuation > 0:
+        # retry run: the first attempt is known to fail; go straight to continuation
+        failed = RuntimeError("first attempt skipped (--skip-first-attempt)")
+    else:
+        try:
+            atm.iterate(args.iterations, tol_T=args.tolerance,
+                        give_up_after=_give_up(args))
+            failed = None
+        except RuntimeError as err:
+            failed = err
     if (failed is not None or not atm.converged) and args.continuation > 0 and not args.start:
         # Continuation in log g: low-gravity cool models started from the
         # template can settle on a spurious hot structure in the upper
@@ -198,6 +202,7 @@ def compute_model(args):
         sub = copy.copy(args)
         sub.logg = args.logg + args.continuation_step
         sub.continuation = args.continuation - 1
+        sub.skip_first_attempt = False
         sub.output = None
         base = compute_model(sub)
         if base is not None and base.converged:
@@ -325,6 +330,8 @@ def main(argv=None):
     m.add_argument("--continuation", type=int, default=2,
                    help="if a model fails, converge it at log g + step first (up to this many levels)")
     m.add_argument("--continuation-step", type=float, default=0.5)
+    m.add_argument("--skip-first-attempt", action="store_true",
+                   help="for retries of known failures: start directly with log g continuation")
     m.add_argument("--give-up-after", type=int, default=None,
                    help="stop after this many iterations if the undamped step stays above 100 K "
                    "(default 15 when continuation is on; 0 never)")
