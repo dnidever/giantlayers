@@ -52,6 +52,12 @@ class Settings:
     switch_min_tau: float = 1e-3      # ... but never above this τ
     re_convective: bool = True        # RE rows include the convective flux divergence
     max_dlnT: float = 0.05
+    # Opacity-sensitivity limiter (0 = off): per layer, |dlnT| is also kept
+    # below kappa_limit / |d ln κ_P / d ln T|, with κ_P the Planck-weighted
+    # absorption.  Keeps the Newton step in the linear regime where the
+    # opacity changes steeply with T (C3 dissociation near 2000 K in
+    # carbon-rich gas).
+    kappa_limit: float = 0.0
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
@@ -246,6 +252,8 @@ class Atmosphere:
         self.feddington, self.hsurf = sol["f"], sol["h"]
         w = self.op.weights
         dkappa = (res2["absorption"] - absn) / dT[:, None]
+        wB = w * B
+        self._dlnkap_dlnT = T * np.sum(wB * dkappa, axis=1) / np.maximum(np.sum(wB * absn, axis=1), 1e-300)
         # On the fixed τ_R grid the optical-depth steps scale with χ_λ/χ_R,
         # not with χ_λ: a hotter layer is also geometrically thinner.
         chiR = kr_full * rho
@@ -454,6 +462,12 @@ class Atmosphere:
             # global scaling keeps the Newton direction
             scale = min(1.0, float(np.min(lim / np.maximum(np.abs(dT), 1e-30))))
             dT = dT * scale
+        if self.s.kappa_limit > 0 and getattr(self, "_dlnkap_dlnT", None) is not None:
+            # applied per layer after the main limiter, so a few opacity-stiff
+            # layers do not shrink the whole step
+            klim = np.minimum(lim, self.s.kappa_limit * self.T
+                              / np.maximum(np.abs(self._dlnkap_dlnT), 1e-30))
+            dT = klim * np.tanh(dT / klim)
         self.last = dict(ferr=ferr, fconv=fconv, k0=k0, re=rt["RE"] / rt["norm"], dT=dT,
                          scale=scale, tau_if=tau_if)
         return dT

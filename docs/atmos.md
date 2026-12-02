@@ -188,6 +188,7 @@ The median Δlog Pg is +0.005, and the median flux error is 0.05%. The cool mode
 - Speed: one full-resolution iteration takes about 30 s on four cores. The 52 continuum components are summed in a single Numba kernel, and the chemistry warm-starts from the previous solution at the same temperature.
 
 - `--limiter hybrid` (default): the Newton step is scaled globally, but never below 0.3. Layers that still exceed the 5% limit are clipped one by one. `global` was the old behaviour.
+- `--kappa-limit C` (experimental, off by default): each layer's step is also kept below C / |d ln κ_P / d ln T|, where κ_P is the Planck-weighted absorption. In carbon-rich cool giants C3 carries 20–45% of the absorption near τ = 0.01, and its opacity falls as T^−25 to T^−70 above about 2050 K as it dissociates. A layer that overshoots past 2000 K loses its C3 and runs away to a hot shelf near 3500 K; this limiter keeps the Newton step in the linear regime there.
 - `--deep-start convective --fconv-threshold 0.3` (default): the inward integration of the convection zone starts where convection carries 30% of the flux. `tau` starts it at τ = 3.
 - Spherical hydrostatics first converge the plane-parallel structure, then under-relax r(τ).
 - The switch between RE and flux equations only moves upward.
