@@ -174,3 +174,15 @@ def test_start_grid_composition_from_mixture():
     ab = {e: v - 1.0 + (0.4 if e != "Fe" else 0.0) for e, v in _MARCS_SOLAR.items()}
     mh, am = _composition(a, ab)
     assert abs(mh + 1.0) < 1e-9 and abs(am - 0.4) < 1e-9
+
+
+def test_chemistry_c_over_o_near_unity():
+    import json
+    from importlib.resources import files
+    from giantlayers.lte_chemistry import Thermochemistry
+    ch = Thermochemistry(extend_to=20000)
+    ab = json.load(open(files("giantlayers.examples").joinpath("solar-gs98.json")))
+    ab = {k: (v - 1.0 if k not in ("H", "He") else v) for k, v in ab.items()}
+    ab["C"] = ab["O"] - 0.02
+    state = ch.solve(1337.0, 0.05, ab)
+    assert state.number_densities["CO"] > 0
