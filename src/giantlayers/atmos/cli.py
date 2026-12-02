@@ -154,6 +154,9 @@ def compute_model(args):
     chem = Thermochemistry(extend_to=CHEMISTRY_TOP)
     ab = _abundances(args, chem)
     op = Opacity(args.tables, ab, chem)
+    for item in getattr(args, "scale_species", None) or []:
+        name, factor = item.split("=")
+        op.species_scale = {**getattr(op, "species_scale", {}), name: float(factor)}
     spherical = args.mass > 0
     s = Settings(teff=args.teff, logg=args.logg, mass=args.mass if spherical else 1.0,
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
@@ -336,6 +339,8 @@ def main(argv=None):
     m.add_argument("--continuation", type=int, default=2,
                    help="if a model fails, converge it at log g + step first (up to this many levels)")
     m.add_argument("--continuation-step", type=float, default=0.5)
+    m.add_argument("--scale-species", action="append", metavar="SPECIES=FACTOR",
+                   help="diagnostic: scale one species' line opacity (repeatable)")
     m.add_argument("--skip-first-attempt", action="store_true",
                    help="for retries of known failures: start directly with log g continuation")
     m.add_argument("--give-up-after", type=int, default=None,

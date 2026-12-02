@@ -193,6 +193,7 @@ class Opacity:
         keep = np.arange(0, len(self.wavelengths), stride)
         new = Opacity(None, self.abundances, self.chemistry, lines=self.lines.subset(keep))
         new.line_scale = getattr(self, "line_scale", 1.0)
+        new.species_scale = dict(getattr(self, "species_scale", {}))
         return new
 
     def gas(self, temperature, pressure, initial=None):
@@ -228,6 +229,11 @@ class Opacity:
             nd = gas.number_densities
             for i, name in enumerate(self.lines.names):
                 weights[k, i] = nd.get(name, 0.0) / gas.mass_density
+        scale = getattr(self, "species_scale", None)
+        if scale:   # diagnostic: scale the line opacity of individual species
+            for i, name in enumerate(self.lines.names):
+                if name in scale:
+                    weights[:, i] *= scale[name]
         absorption += getattr(self, "line_scale", 1.0) * self.lines.opacity(
             temperatures, np.log10(pressures), weights)
         return {"absorption": absorption, "scattering": scattering, "gases": gases,
