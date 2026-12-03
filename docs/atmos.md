@@ -156,24 +156,24 @@ With the truncated Synspec H₂O list, 3200 / 1.0 was 49 K RMS off, with P_g 0.0
 
 ### Carbon star
 
-The 3500 / 1.0, [C/M] = +0.5 model (C/O = 1.7) now converges in 5 iterations from the carbon-star template. It is still 144 K RMS (max 362 K) off MARCS over log τ −4…0, and its top layer is 261 K too hot. On the MARCS structure our κ_Ross is 1.3–3 times MARCS's in the upper layers, mostly from C₂, C₂H₂ and C₃. So the carbon-molecule data (ExoMol versus the Jørgensen lists MARCS uses) and probably the polyatomic chemistry differ. Carbon-star models should be treated as approximate.
+The 3500 / 1.0, [C/M] = +0.5 model (C/O = 1.7) now converges in 5 iterations from the carbon-star template. It is still 144 K RMS (max 362 K) off MARCS over log τ −4…0, and its top layer is 261 K too hot (paper-v0.1). On the MARCS structure our κ_Ross is 1.3–3 times MARCS's in the upper layers, mostly from C₂, C₂H₂ and C₃. So the carbon-molecule data (ExoMol versus the Jørgensen lists MARCS uses) and probably the polyatomic chemistry differ. Carbon-star models should be treated as approximate.
 
 ## Validation on 100 APOGEE MARCS models
 
-The models span T_eff 2800–5500 K, log g 0–3, [M/H] +0.5 to −2.5, and alpha and carbon variants. They were run at full resolution, with up to 40 iterations and the default solver options. A model counts as converged when both the applied and the undamped max |ΔT| are below 2 K.
+The models span T_eff 2800–5500 K, log g 0–3, [M/H] +0.5 to −2.5, and alpha and carbon variants. They were run with version `paper-v0.1` at full resolution and 8 threads, from the built-in template, with up to 40 iterations, a 2 K tolerance and the default solver options. Differences are GL − MARCS at the MARCS depth points.
 
-- **Converged:** 94 of 100, and 37 of 39 at T_eff ≤ 3300 K.
-- **Not converged:** four 5000 K, log g 0 models, plus 2800/3.0 and 3000/2.0, which were still decreasing at the limit.
+- **Converged:** 100 of 100, in a median of 10 iterations (6–34), 18 s per iteration and about 4 minutes per model.
+- **Flux:** at convergence the flux error below the split has a median of 0.07% (max 0.5%), and the total flux is constant to 0.75% at every depth with τ ≥ 10⁻³.
 
-| Group (log τ −4…0) | n | Median RMS | Max RMS |
-|---|---|---|---|
-| All | 94 | 20.4 K | 59.3 K |
-| ≤ 3300 K | 37 | 29.5 K | 59.3 K |
-| 3600 K | 11 | 26.5 K | 40.7 K |
-| 4000–4500 K | 23 | 9.8 K | 23.0 K |
-| ≥ 5000 K | 23 | 12.1 K | 28.5 K |
+| Group (log τ −4…0) | n | Median RMS | Max RMS | Median Δlog Pg | Median ΔT at log τ −5 |
+|---|---|---|---|---|---|
+| All | 100 | 13.2 K | 51.6 K | +0.009 | −15 K |
+| 2800–3300 K | 39 | 20.1 K | 51.6 K | +0.026 | +25 K |
+| 3600–4000 K | 22 | 8.3 K | 25.0 K | +0.008 | −15 K |
+| 4500–5000 K | 27 | 8.6 K | 21.7 K | +0.007 | −22 K |
+| 5500 K | 12 | 9.1 K | 28.5 K | +0.001 | −38 K |
 
-The median Δlog Pg is +0.005, and the median flux error is 0.05%. The cool models run warm in the outer layers, by a median of +93 K at log τ −5.
+Over log τ 0…2 the median RMS is 28 K, from the onset of convection. The per-model data and plots are in `paper/data/paper-data` and `paper/figures`.
 
 ### Solver options
 
