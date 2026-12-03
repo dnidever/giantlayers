@@ -3,6 +3,7 @@
 \documentclass[twocolumn]{aastex632}  % add linenumbers at submission (it clashes with p{} table columns)
 
 \usepackage{amsmath}
+\graphicspath{{figures/}{./}}
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{positioning,shapes.geometric,arrows.meta}
@@ -35,7 +36,7 @@
 \input{authors.tex}
 
 \begin{abstract}
-We present \gl, an open-source Python code that computes one-dimensional, hydrostatic, line-blanketed model atmospheres in local thermodynamic equilibrium (LTE) for cool giant stars. \gl\ follows the physical model of \marcs: opacity sampling at 101{,}505 wavelengths, spherical radiative transfer with variable Eddington factors and coherent scattering, chemical equilibrium with 29 molecules, and mixing-length convection. Line opacity is stored as per-species cross sections and weighted by the equilibrium number densities, so a model can be computed for any abundance mixture without rebuilding opacity tables. The temperature correction is a Newton step on radiative equilibrium and flux constancy, linearized through the inverse moment operator, with the convection zone integrated inward. Step limiters tied to the temperature sensitivity of the molecular opacity, and starting structures interpolated from a grid of converged models, let the solver converge in the cool, low-gravity regime where molecular dissociation makes the iteration stiff. Started from a generic template, \pending{100} of 100 APOGEE \marcs\ models spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$ converge, with a median temperature difference from \marcs\ of \pending{20}\,K RMS over $-4\le\ltr\le0$ and a median gas-pressure difference of \pending{0.005}\,dex. Applied to the 24{,}956 cool ($\teff\le4000$\,K), low-gravity ($\logg\le1.5$) points at which the APOGEE \marcs\ grid has no converged model, \gl\ converges \pending{21{,}770 (87\%)}. The remaining failures are mostly upper-layer stalls driven by molecular opacity and radiation-pressure collapses of the spherical structure. Carbon-rich atmospheres remain the least certain, owing to differences in the carbon-molecule opacity data.
+We present \gl, an open-source Python code that computes one-dimensional, hydrostatic, line-blanketed model atmospheres in local thermodynamic equilibrium (LTE) for cool giant stars. \gl\ follows the physical model of \marcs: opacity sampling at 101{,}505 wavelengths, spherical radiative transfer with variable Eddington factors and coherent scattering, chemical equilibrium with 29 molecules, and mixing-length convection. Line opacity is stored as per-species cross sections and weighted by the equilibrium number densities, so a model can be computed for any abundance mixture without rebuilding opacity tables. The temperature correction is a Newton step on radiative equilibrium and flux constancy, linearized through the inverse moment operator, with the convection zone integrated inward. Step limiters tied to the temperature sensitivity of the molecular opacity, and starting structures interpolated from a grid of converged models, let the solver converge in the cool, low-gravity regime where molecular dissociation makes the iteration stiff. Started from a generic template, all 100 of a set of APOGEE \marcs\ models spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$ converge, in a median of 10 iterations, with a median temperature difference from \marcs\ of 13\,K RMS over $-4\le\ltr\le0$ (maximum 52\,K) and a median gas-pressure difference of $+0.009$\,dex. The response of the structure to changes in [$\alpha$/M] and [C/M] matches that of \marcs\ to a few kelvin. Applied to the 24{,}956 cool ($\teff\le4000$\,K), low-gravity ($\logg\le1.5$) points at which the APOGEE \marcs\ grid has no converged model, \gl\ converges \pending{21{,}770 (87\%)}. The remaining failures are mostly upper-layer stalls driven by molecular opacity and radiation-pressure collapses of the spherical structure. Carbon-rich atmospheres remain the least certain, owing to differences in the carbon-molecule opacity data.
 \end{abstract}
 
 \keywords{Stellar atmospheres (1584) --- Model atmospheres (1067) --- Radiative transfer (1335) --- Late-type giant stars (908) --- Red giant stars (1372) --- Computational methods (1965)}
@@ -120,7 +121,7 @@ The independent variable is the Rosseland optical depth of the total extinction,
 \end{equation}
 and the local gravity is $g(r)=GM/r^2$. The plane-parallel limit, selected with $M=0$, uses a constant gravity and a geometric depth $z$ in place of $r$.
 
-Models are computed on a fixed grid in $\ltr$ from $-5$ to $+2$. Above $\ltr=0.5$ the grid is the standard 56-point \marcs\ grid (steps of 0.2\,dex above $\ltr=-3$ and 0.1\,dex below). Below $\ltr=0.5$ it uses 0.05\,dex steps, for 71 layers in all. The finer deep mesh resolves the steep and inefficient top of the convection zone near $\ltr\approx1$ in the coolest giants. On the plain \marcs\ grid the result depends on the discretization of the temperature gradient there, and a 3500\,K, $\logg=1$ model comes out up to \pending{380\,K} hotter than \marcs\ at $\ltr=1.2$ (Section~\ref{sec:sampling}). The final structure is resampled onto the 56-point grid for output in \marcs\ format.
+Models are computed on a fixed grid in $\ltr$ from $-5$ to $+2$. Above $\ltr=0.5$ the grid is the standard 56-point \marcs\ grid (steps of 0.2\,dex above $\ltr=-3$ and 0.1\,dex below). Below $\ltr=0.5$ it uses 0.05\,dex steps, for 71 layers in all. The finer deep mesh resolves the steep and inefficient top of the convection zone near $\ltr\approx1$ in the coolest giants. On the plain \marcs\ grid the result depends on the discretization of the temperature gradient there, and in development tests a 3500\,K, $\logg=1$ model came out several hundred kelvin hotter than \marcs\ at $\ltr\approx1.2$. Halving the deep step again changes the structure by at most 13\,K (Section~\ref{sec:sampling}). The final structure is resampled onto the 56-point grid for output in \marcs\ format.
 
 \subsection{Chemical equilibrium}
 \label{sec:chemistry}
@@ -186,7 +187,7 @@ In spherical models Equations~(\ref{eq:radius}) and (\ref{eq:hse}) are coupled. 
 \subsection{Convection}
 \label{sec:convection}
 
-Convective flux is computed with the mixing-length formulation of \citet{Henyey1965}, which allows for radiative losses of optically thin convective elements, with the \marcs\ parameters $\alpha=\ell/H_p=1.5$, $\nu=8$ and $y=0.076$ \citep{Gustafsson2008}. The thermodynamic quantities $c_p$, $Q=-(\partial\ln\rho/\partial\ln T)_P$ and $\nabla_{\mathrm{ad}}$ are computed from the chemical equilibrium, including molecular association, ionization and radiation pressure. The flux is evaluated at each interface between layers, using the gradient $\nabla=d\ln T/d\ln P_{\mathrm{tot}}$ and geometric means of the layer quantities. No turbulent pressure or overshooting is included. On the \marcs\ structure of a solar-metallicity giant, this treatment reproduces the convective velocities tabulated by \marcs\ to about \pending{5\%}.
+Convective flux is computed with the mixing-length formulation of \citet{Henyey1965}, which allows for radiative losses of optically thin convective elements, with the \marcs\ parameters $\alpha=\ell/H_p=1.5$, $\nu=8$ and $y=0.076$ \citep{Gustafsson2008}. The thermodynamic quantities $c_p$, $Q=-(\partial\ln\rho/\partial\ln T)_P$ and $\nabla_{\mathrm{ad}}$ are computed from the chemical equilibrium, including molecular association, ionization and radiation pressure. The flux is evaluated at each interface between layers, using the gradient $\nabla=d\ln T/d\ln P_{\mathrm{tot}}$ and geometric means of the layer quantities. No turbulent pressure or overshooting is included. On the \marcs\ structure of a solar-metallicity giant, this treatment reproduces the convective velocities tabulated by \marcs\ to about 5\% where convection carries a significant part of the flux, although the convective flux fraction at the onset of convection differs by up to 40\% of its value.
 
 %% ====================================================================
 \section{Numerical solution}
@@ -259,7 +260,20 @@ The iteration needs a starting $T(\tr)$, and in cool giants the choice matters, 
 \subsection{Performance}
 \label{sec:performance}
 
-One iteration at full resolution takes about \pending{30\,s} on four cores, dominated by the opacity evaluation and the formal solutions, and a model from an interpolated start converges in \pending{6--8} iterations. The opacity evaluation sums the 52 continuum components in one compiled kernel and reuses the chemical equilibrium from the previous iteration as a starting point. \todo{Timing table from the paper-v0.1 reruns: seconds per iteration vs threads, iterations to convergence, fraction of time per step.}
+The cost is dominated by the opacity evaluation and the formal solutions. The opacity evaluation sums the 52 continuum components in one compiled kernel and reuses the chemical equilibrium from the previous iteration as a starting point. Table~\ref{tab:timing} gives the timings of the validation runs of Section~\ref{sec:marcs}, made with eight threads on AMD EPYC 7H12 nodes. One iteration at full resolution takes a median of 18\,s, and a model started from the template converges in a median of 10 iterations and about 4 minutes. Sampling every second or fourth wavelength cuts the cost per iteration roughly in proportion, at the price of a few kelvin (Section~\ref{sec:sampling}).
+
+\begin{deluxetable}{lcccc}
+\tablecaption{Cost of the validation runs (8 threads)\label{tab:timing}}
+\tablehead{\colhead{Run} & \colhead{$N$} & \colhead{s/iteration} & \colhead{Iterations} & \colhead{Wall time (s)}}
+\startdata
+MARCS validation, spherical & 100 & 18.0 (12--27) & 10 (6--34) & 250 (150--729) \\
+Plane-parallel (Sect.~\ref{sec:sphpp}) & 4 & 13.0 & 7 & \nodata \\
+Every 2nd wavelength & 4 & 9.0 & 7.5 & \nodata \\
+Every 4th wavelength & 4 & 6.0 & 7.5 & \nodata \\
+Deep step 0.025\,dex & 4 & 26.8 & 7.5 & \nodata \\
+\enddata
+\tablecomments{Medians, with ranges in parentheses. Timings are for AMD EPYC 7H12 nodes; the reference spherical runs of the four test models take 16.5\,s per iteration.}
+\end{deluxetable}
 
 %% ====================================================================
 \section{Opacity verification}
@@ -268,12 +282,28 @@ One iteration at full resolution takes about \pending{30\,s} on four cores, domi
 \subsection{Continuum}
 \label{sec:continuumtest}
 
-The continuous opacity agrees with that of Turbospectrum's \texttt{babsma} to about \pending{1\%} through the photosphere of a solar-metallicity giant. \todo{Figure: GL/babsma continuum ratio vs wavelength at several depths for 3500/1.0 and 4500/2.0.}
+We computed the continuous absorption on the \marcs\ structures of a 3500\,K, $\logg=1$ and a 4500\,K, $\logg=2$ solar-metallicity giant with \gl\ and with Turbospectrum's \texttt{babsma} \citep{Plez2012}, at 10\,\AA\ spacing from 1500\,\AA\ to 10\,$\mu$m (Figure~\ref{fig:opacity}, left). Down to $\ltr\approx0.2$, the \gl\ absorption is a nearly constant 0.8\% above that of \texttt{babsma} at all wavelengths, and the scattering is 0.8\% higher too, which points to a small difference in a shared input such as the hydrogen number density rather than in any one opacity source. Departures larger than 2\% occur at 6--7\% of the wavelengths, almost all at bound-free edges, where the two codes place or smooth the edges slightly differently. In the deep, hot layers ($\ltr\gtrsim0.8$, $T\gtrsim6500$\,K) \gl\ is 2--12\% higher (median) longward of the hydrogen Paschen, Brackett and Pfund edges, by up to 30\% in places. These layers lie in the convection zone, where the temperature gradient is set by convection, so the effect on the structure is small. \todo{Identify the source of the deep excess (excited-level H bound-free or H$^-$ free-free at high $T$).}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_opacity.pdf}
+\caption{Opacity checks. Left: ratio of the \gl\ continuous absorption to that of Turbospectrum's \texttt{babsma}, on the \marcs\ structure of a 4500\,K, $\logg=2$, solar-metallicity giant, at five depths. Right: ratio of the \gl\ Rosseland mean opacity to that of \marcs, evaluated on the \marcs\ structures of the four reference models.}
+\label{fig:opacity}
+\end{figure*}
 
 \subsection{Wavelength and depth resolution}
 \label{sec:sampling}
 
-The Rosseland mean is converged with respect to the sampling to better than \pending{1\%}, and the wing cut and the sparse-table floor change the opacity by less than 0.1\%. \todo{Figure/table: Rosseland mean, T(tau) and flux vs sampling stride 1, 2, 4, and vs deep depth step 0.05 and 0.025 dex, for the four reference models; the 380 K coarse-grid case.}
+On the \marcs\ structures of the 3500\,K and 4500\,K test models, the Rosseland mean computed from every second, fourth or eighth sampling point, at any offset, agrees with the full sampling to 1.0\% or better at all depths. The Planck mean, which is dominated by the strongest lines, changes by up to 60\% between subsamples, which is why the step limiters use the full-resolution Planck-weighted absorption (Section~\ref{sec:limiters}). The wing cut and the sparse-table floor change the opacity by less than 0.1\%.
+
+To test the effect on the models, we recomputed the four reference models (3500/1.0, 4000/1.5, 4500/2.0 and 5000/2.0, all at solar metallicity) with every second and every fourth wavelength, and with the deep depth step halved to 0.025\,dex (Figure~\ref{fig:resolution}). With every second wavelength, $T(\tr)$ changes by at most 5.5\,K, and with every fourth by at most 9.4\,K, both in the outermost layers, and $\kR$ at $\tr=1$ changes by less than 0.1\%. Halving the deep step changes the temperature by at most 13\,K, at the onset of convection near $\ltr\approx1$, and leaves the layers above $\ltr=0.5$ unchanged. All twelve test models converged.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_resolution.pdf}
+\caption{Change in $T(\tr)$ of the four reference models when only every second (top) or fourth (middle) sampling wavelength is used, and when the depth step below $\ltr=0.5$ is halved to 0.025\,dex (bottom). Differences are relative to the default full-resolution models.}
+\label{fig:resolution}
+\end{figure}
 
 \subsection{Line data}
 \label{sec:linelists}
@@ -286,31 +316,75 @@ The choice of molecular line data is the largest single source of difference bet
 
 \textit{Diatomic molecules.} The Synspec molecular list contains only strong lines, for example 88{,}000 CN lines against 1.6 million in the Kurucz lists. Replacing them with the Kurucz lists raised $\kR$ in the upper layers of a 4500\,K giant by about 10\%.
 
-Evaluated on the \marcs\ structures, the \gl\ Rosseland opacity is 4--8\% below that of \marcs, but within $\pm5\%$ of the \atlas9 Rosseland tables. Raising all line opacity by 15\% changes $T(\tr)$ by only 1--2\,K and $\Pg$ by about 3\%, so this offset has little effect on the temperature structure.
+Evaluated on the \marcs\ structures of the four reference models, the \gl\ Rosseland opacity is 3.5--7.5\% below that of \marcs\ above $\ltr=0.5$ (Figure~\ref{fig:opacity}, right), and in the coolest models (2800 and 3000\,K, $\logg=0.5$) up to 25\% below it in the upper layers. Against the \atlas9 Rosseland tables \citep{CastelliKurucz2003} for the \citet{Anders1989} mixture, over $3.56\le\log T\le3.94$ and $2\le\log\Pg\le5$, the median difference is $-0.011$\,dex, with 90\% of the points within $-0.031$ and $+0.033$\,dex. Raising all line opacity by 15\% changes $T(\tr)$ by only 1--2\,K and $\Pg$ by about 3\%, so this offset has little effect on the temperature structure.
 
 %% ====================================================================
 \section{Comparison with MARCS}
 \label{sec:marcs}
 
-\todo{Rewrite from the paper-v0.1 reruns. Planned content below; numbers in red are from the development runs and will be replaced.}
-
 \subsection{The validation sample}
 
-We compare \gl\ with 100 models from the APOGEE \marcs\ grid \citep{Jonsson2020} spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$, including $\alpha$-enhanced and carbon-varied mixtures. All are spherical, $1\,M_\odot$ models with $\xi=2\kms$. Each \gl\ model takes its abundances from the \marcs\ model file and starts from the built-in template, not from the \marcs\ structure, so that the comparison also tests the solver's ability to find the solution unaided.
+We compare \gl\ with 100 models from the APOGEE \marcs\ grid \citep{Jonsson2020} spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$, including $\alpha$-enhanced and carbon-varied mixtures. All are spherical, $1\,M_\odot$ models with $\xi=2\kms$. Each \gl\ model takes its abundances from the \marcs\ model file and starts from the built-in template, not from the \marcs\ structure or an interpolated start, so that the comparison also tests the solver's ability to find the solution unaided. The models were computed with the tagged version \texttt{paper-v0.1}, a tolerance of 2\,K and a limit of 40 iterations. Differences are \gl\ minus \marcs\ at the \marcs\ depth points, with \gl\ interpolated linearly in $\ltr$.
 
 \subsection{Convergence}
 
-\pending{All 100} models converge within 40 iterations, in a median of \pending{N} iterations, with the total flux constant to \pending{0.7\%} or better at every depth and a median flux error of \pending{0.05\%}. \todo{Figure: convergence histories (max |dT|, flux error) for four representative models.}
+All 100 models converge, in a median of 10 iterations (range 6--34). At convergence, the flux error below the split has a median of 0.07\% and a maximum of 0.5\%, and the total flux is constant to 0.75\% or better at every depth with $\tr\ge10^{-3}$ (median 0.2\%). Figure~\ref{fig:convergence} shows the convergence of seven representative models. The temperature corrections fall by about a factor of 3 per iteration after the first two, and the flux error falls below 0.5\% within 3--7 iterations.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_convergence.pdf}
+\caption{Convergence histories of seven validation models ($\teff/\logg$, solar metallicity). Left: largest applied temperature correction. Right: largest flux error below the split between the radiative-equilibrium and flux-constancy rows. Dotted lines mark the 2\,K tolerance and the 0.5\% flux criterion.}
+\label{fig:convergence}
+\end{figure*}
 
 \subsection{Temperature and pressure structure}
 
-\todo{Figure: T, Pg, Pe, rho residuals vs log tau for the four reference models (3500/1.0, 4000/1.5, 4500/2.0, 5000/2.0). Figure: RMS dT over -4..0 vs Teff for all 100, colored by [M/H], marker by alpha/carbon. Table: median/max RMS by Teff group.}
+Figure~\ref{fig:profiles} shows the differences in $T$, $\log\Pg$ and $\log\Pe$ for the four reference models, and Figure~\ref{fig:rms} the RMS temperature difference over $-4\le\ltr\le0$ for all 100. Table~\ref{tab:rms} summarizes them by $\teff$. The median RMS temperature difference is 13.2\,K and the largest is 51.6\,K. The median of the per-model median $\Delta\log\Pg$ is $+0.009$\,dex, and those of $\Delta\log\Pe$ and $\Delta\log\rho$ are $+0.008$ and $+0.006$\,dex. The agreement is best between 3600 and 5500\,K, with median RMS differences of 8--9\,K, and poorest for $\teff\le3300$\,K, with a median of 20\,K. The models with the largest differences are metal-rich ($\mh\ge0$) giants at 3000--3300\,K, where H$_2$O and TiO dominate the upper-layer opacity. In the outermost layers, at $\ltr=-5$, the median difference is $-15$\,K, but it changes sign with temperature: the models at 2800--3300\,K are warmer than \marcs\ by a median of 25\,K, and the warmer ones cooler by 15--40\,K.
 
-In the development runs, the median RMS temperature difference over $-4\le\ltr\le0$ was \pending{20.4\,K} (maximum \pending{59.3\,K}), and the median $\Delta\log\Pg$ was \pending{+0.005}\,dex. The agreement is best at 4000--4500\,K (median \pending{9.8\,K}) and poorest for $\teff\le3300$\,K (median \pending{29.5\,K}). The coolest models run warm in the outermost layers, by a median of \pending{+93\,K} at $\ltr=-5$, consistent with the remaining differences in molecular line data. In the deeper layers ($0\le\ltr\le2$) the RMS differences of 20--60\,K arise near the top of the convection zone, where the gradient is steep.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_profiles.pdf}
+\caption{Differences (\gl\ minus \marcs) in temperature, gas pressure and electron pressure for the four solar-metallicity reference models.}
+\label{fig:profiles}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_rms.pdf}
+\caption{RMS temperature difference from \marcs\ over $-4\le\ltr\le0$ for the 100 validation models, colored by [M/H]. Symbols distinguish scaled-solar, $\alpha$-varied and carbon-varied mixtures. Points are offset in $\teff$ by $25(\logg-1.5)$\,K for clarity.}
+\label{fig:rms}
+\end{figure}
+
+\begin{deluxetable}{lccccc}
+\tablecaption{Differences from \marcs\ by effective temperature\label{tab:rms}}
+\tablehead{\colhead{$\teff$ (K)} & \colhead{$N$} & \colhead{RMS $\Delta T$} & \colhead{Max RMS} & \colhead{$\Delta\log\Pg$} & \colhead{$\Delta T(\ltr=-5)$} \\ \colhead{} & \colhead{} & \colhead{(K)} & \colhead{(K)} & \colhead{(dex)} & \colhead{(K)}}
+\startdata
+2800--3300 & 39 & 20.1 & 51.6 & $+0.026$ & $+25$ \\
+3600--4000 & 22 & 8.3 & 25.0 & $+0.008$ & $-15$ \\
+4500--5000 & 27 & 8.6 & 21.7 & $+0.007$ & $-22$ \\
+5500 & 12 & 9.1 & 28.5 & $+0.001$ & $-38$ \\
+All & 100 & 13.2 & 51.6 & $+0.009$ & $-15$ \\
+\enddata
+\tablecomments{Medians over the models in each group. RMS $\Delta T$ and $\Delta\log\Pg$ are over $-4\le\ltr\le0$.}
+\end{deluxetable}
+
+Deeper down, over $0\le\ltr\le2$, the median RMS difference is 28\,K. These differences arise near the top of the convection zone, where the gradient is steep and small differences in the onset of convection shift $T(\tr)$ (Figure~\ref{fig:profiles}). Three models exceed 100\,K here. The 2800\,K, $\logg=3$ model is 110--240\,K cooler than \marcs\ below $\ltr=1$. Two 5500\,K, $\logg=0$ models differ by about 4000\,K at the deepest point, where the \marcs\ temperature jumps from 9300 to 13{,}900\,K between $\ltr=1.8$ and 2. Above that point they agree with \marcs\ to within 140\,K.
 
 \subsection{Abundance variations}
 
-\todo{Figure/table: response of T(tau) to [alpha/M] = -0.25, +0.25, +0.5 and [C/M] = -0.5, +0.25, +0.5 at 3500, 4000 and 4500 K, GL vs MARCS. Development runs: GL shows a larger response to alpha enhancement than MARCS at 3500 K (45 vs 33 K RMS).}
+Because \gl\ computes the opacity for each mixture, its response to abundance changes can be tested directly. For nine pairs of validation models that differ only in [$\alpha$/M] (by $+0.25$ or $+0.5$) or in [C/M] (by $-0.25$), at 2800--5500\,K, we compared the change in $T(\tr)$ between the two members of each pair in \gl\ with the corresponding change in \marcs. The responses range from 10 to 140\,K RMS over $-4\le\ltr\le0$. The \gl\ response matches that of \marcs\ to 1.4--3.8\,K RMS in seven of the pairs, and to 10 and 18\,K RMS in the two with the largest responses ([$\alpha$/M]$=+0.5$ at 3000\,K, $\logg=1$ and 2800\,K, $\logg=3$, where the responses are 43 and 138\,K).
+
+\subsection{Spherical and plane-parallel models}
+\label{sec:sphpp}
+
+We also computed the four reference models in plane-parallel geometry (Figure~\ref{fig:geometry}). The spherical models are 15--50\,K cooler in the upper layers, and the 3500\,K, $\logg=1$ model has a gas pressure up to 0.1\,dex lower at $\ltr=-5$. Against the spherical \marcs\ models, the RMS temperature differences of the plane-parallel \gl\ models are 19--43\,K, compared with 5--20\,K for the spherical ones. As expected, sphericity matters in the upper layers of low-gravity giants at the level of the differences between the codes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_geometry.pdf}
+\caption{Spherical minus plane-parallel \gl\ models for the four reference models.}
+\label{fig:geometry}
+\end{figure}
 
 \subsection{Emergent flux}
 
@@ -320,7 +394,16 @@ In the development runs, the median RMS temperature difference over $-4\le\ltr\l
 \section{Comparison with ATLAS9}
 \label{sec:atlas}
 
-\todo{Plane-parallel GL models with the GS98 mixture against Castelli--Kurucz ODFNEW models at 4000--5500 K, log g 1--3. Both use GS98 and no overshoot; the remaining differences are OS vs ODF, line data, convection details. Report RMS dT and dlogPg.}
+For warmer giants, we compared plane-parallel \gl\ models with the \atlas9 models of \citet{CastelliKurucz2003} computed with the \citet{Grevesse1998} mixture and new opacity distribution functions (ODFNEW), at $\teff=4000$, 4500, 5000 and 5500\,K and $\logg=1$, 2 and 3 for solar metallicity. The \gl\ models use the same mixture, plane-parallel geometry and $\xi=2\kms$. The \atlas9 models use mixing-length convection with $\alpha=1.25$ and no overshooting. All twelve models converged in 5--9 iterations. The differences from the \atlas9 models are computed on the \atlas9 Rosseland depth scale.
+
+Figure~\ref{fig:atlas} shows the differences. Over $-4\le\ltr\le0$, the RMS temperature differences are 19--45\,K (median 30\,K), and the gas pressures agree to within 0.01\,dex except at 4000\,K, where \gl\ is 0.02--0.10\,dex higher, increasing with $\logg$. The structure of the differences reflects the different treatments of line opacity (sampling versus distribution functions) and line data, especially the molecular lines that become important at 4000\,K. Below $\ltr=0$ the differences reach 80--140\,K near $\ltr\approx0.7$, where the convective treatments differ. These differences are about twice those from \marcs, which shares the \gl\ physical model more closely.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_atlas9.pdf}
+\caption{Differences between plane-parallel \gl\ models and \atlas9 ODFNEW models \citep{CastelliKurucz2003} with the same mixture, in temperature and gas pressure. Colors give $\teff$ and line styles $\logg$.}
+\label{fig:atlas}
+\end{figure}
 
 %% ====================================================================
 \section{Filling the APOGEE MARCS grid}
@@ -347,7 +430,7 @@ A converged \gl\ model is a numerical solution of the stated equations for the s
 
 \textit{Molecular opacity.} In the coolest models the temperature of the upper atmosphere is set by the balance of heating and cooling in molecular bands, and the choice of H$_2$O, TiO and carbon-molecule data changes it by tens of kelvin. Some polyatomic cross sections are tabulated at a single pressure and held fixed outside 100--3400\,K.
 
-\textit{Carbon stars.} A 3500\,K, $\logg=1$ model with $\mathrm{C/O}=1.7$ converges, but in the development runs it was \pending{144\,K} RMS from \marcs\ over $-4\le\ltr\le0$. On the \marcs\ structure our $\kR$ is 1.3--3 times that of \marcs\ in the upper layers, mostly from C$_2$, C$_2$H$_2$ and C$_3$, which points to the carbon-molecule data (ExoMol versus the lists used by \marcs, \citealt{Gustafsson2008}) and possibly the polyatomic chemistry. Carbon-star models should be regarded as approximate.
+\textit{Carbon stars.} A 3500\,K, $\logg=1$ model with $\mathrm{C/O}=1.7$ converges, but it is 144\,K RMS from \marcs\ over $-4\le\ltr\le0$ and up to 360\,K warmer, against 6\,K RMS for the same model with [C/M]$=+0.25$ ($\mathrm{C/O}=0.98$). On the \marcs\ structure our $\kR$ is 1.3--3 times that of \marcs\ in the upper layers, mostly from C$_2$, C$_2$H$_2$ and C$_3$, which points to the carbon-molecule data (ExoMol versus the lists used by \marcs, \citealt{Gustafsson2008}) and possibly the polyatomic chemistry. Carbon-star models should be regarded as approximate.
 
 \textit{Hydrogen lines.} Hydrogen lines use a quasi-static approximation rather than full Stark profiles \citep{Vidal1973,Stehle1999}. They matter mainly in the deep layers of warm models.
 
@@ -357,7 +440,7 @@ A converged \gl\ model is a numerical solution of the stated equations for the s
 \section{Summary}
 \label{sec:summary}
 
-\gl\ is an open-source Python code that computes spherical, line-blanketed, LTE model atmospheres for cool giants, following the physical model of \marcs. Opacity sampling with species-by-species cross-section tables lets it compute any abundance mixture from one set of tables. A Newton temperature correction with opacity-aware step control, together with starting structures interpolated from a grid of converged models, lets it converge in the stiff, molecule-dominated regime of cool, low-gravity giants. \gl\ reproduces \pending{100} APOGEE \marcs\ models to a median of \pending{20\,K} RMS in temperature and \pending{0.005\,dex} in gas pressure, and converges \pending{87\%} of the cool, low-gravity points at which the APOGEE \marcs\ grid has no model. Future work will extend the treatment to dust formation and to three-dimensional models of cool giant atmospheres.
+\gl\ is an open-source Python code that computes spherical, line-blanketed, LTE model atmospheres for cool giants, following the physical model of \marcs. Opacity sampling with species-by-species cross-section tables lets it compute any abundance mixture from one set of tables. A Newton temperature correction with opacity-aware step control, together with starting structures interpolated from a grid of converged models, lets it converge in the stiff, molecule-dominated regime of cool, low-gravity giants. \gl\ reproduces 100 APOGEE \marcs\ models to a median of 13\,K RMS in temperature and 0.009\,dex in gas pressure, and converges \pending{87\%} of the cool, low-gravity points at which the APOGEE \marcs\ grid has no model. Future work will extend the treatment to dust formation and to three-dimensional models of cool giant atmospheres.
 
 \begin{acknowledgments}
 \todo{Acknowledgments, funding, computing (MSU Tempest cluster).}
