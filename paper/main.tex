@@ -86,7 +86,7 @@ Correction & Newton step on radiative equilibrium ($\tr\lesssim1$) and flux cons
 \end{tabular}
 \end{table*}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \begin{tikzpicture}[node distance=0.32cm and 0.3cm, font=\scriptsize,
   box/.style={draw, rounded corners=2pt, align=center, text width=3.6cm, inner sep=3pt, fill=gray!6},
@@ -284,7 +284,7 @@ Deep step 0.025\,dex & 4 & 26.8 & 7.5 & \nodata \\
 
 We computed the continuous absorption on the \marcs\ structures of a 3500\,K, $\logg=1$ and a 4500\,K, $\logg=2$ solar-metallicity giant with \gl\ and with Turbospectrum's \texttt{babsma} \citep{Plez2012}, at 10\,\AA\ spacing from 1500\,\AA\ to 10\,$\mu$m (Figure~\ref{fig:opacity}, left). Down to $\ltr\approx0.2$, the \gl\ absorption is a nearly constant 0.8\% above that of \texttt{babsma} at all wavelengths, and the scattering is 0.8\% higher too, which points to a small difference in a shared input such as the hydrogen number density rather than in any one opacity source. Departures larger than 2\% occur at 6--7\% of the wavelengths, almost all at bound-free edges, where the two codes place or smooth the edges slightly differently. In the deep, hot layers ($\ltr\gtrsim0.8$, $T\gtrsim6500$\,K) \gl\ is 2--12\% higher (median) longward of the hydrogen Paschen, Brackett and Pfund edges, by up to 30\% in places. These layers lie in the convection zone, where the temperature gradient is set by convection, so the effect on the structure is small. \todo{Identify the source of the deep excess (excited-level H bound-free or H$^-$ free-free at high $T$).}
 
-\begin{figure*}[t]
+\begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{fig_opacity.pdf}
 \caption{Opacity checks. Left: ratio of the \gl\ continuous absorption to that of Turbospectrum's \texttt{babsma}, on the \marcs\ structure of a 4500\,K, $\logg=2$, solar-metallicity giant, at five depths. Right: ratio of the \gl\ Rosseland mean opacity to that of \marcs, evaluated on the \marcs\ structures of the four reference models.}
@@ -298,7 +298,7 @@ On the \marcs\ structures of the 3500\,K and 4500\,K test models, the Rosseland 
 
 To test the effect on the models, we recomputed the four reference models (3500/1.0, 4000/1.5, 4500/2.0 and 5000/2.0, all at solar metallicity) with every second and every fourth wavelength, and with the deep depth step halved to 0.025\,dex (Figure~\ref{fig:resolution}). With every second wavelength, $T(\tr)$ changes by at most 5.5\,K, and with every fourth by at most 9.4\,K, both in the outermost layers, and $\kR$ at $\tr=1$ changes by less than 0.1\%. Halving the deep step changes the temperature by at most 13\,K, at the onset of convection near $\ltr\approx1$, and leaves the layers above $\ltr=0.5$ unchanged. All twelve test models converged.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\columnwidth]{fig_resolution.pdf}
 \caption{Change in $T(\tr)$ of the four reference models when only every second (top) or fourth (middle) sampling wavelength is used, and when the depth step below $\ltr=0.5$ is halved to 0.025\,dex (bottom). Differences are relative to the default full-resolution models.}
@@ -330,7 +330,7 @@ We compare \gl\ with 100 models from the APOGEE \marcs\ grid \citep{Jonsson2020}
 
 All 100 models converge, in a median of 10 iterations (range 6--34). At convergence, the flux error below the split has a median of 0.07\% and a maximum of 0.5\%, and the total flux is constant to 0.75\% or better at every depth with $\tr\ge10^{-3}$ (median 0.2\%). Figure~\ref{fig:convergence} shows the convergence of seven representative models. The temperature corrections fall by about a factor of 3 per iteration after the first two, and the flux error falls below 0.5\% within 3--7 iterations.
 
-\begin{figure*}[t]
+\begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{fig_convergence.pdf}
 \caption{Convergence histories of seven validation models ($\teff/\logg$, solar metallicity). Left: largest applied temperature correction. Right: largest flux error below the split between the radiative-equilibrium and flux-constancy rows. Dotted lines mark the 2\,K tolerance and the 0.5\% flux criterion.}
@@ -341,14 +341,14 @@ All 100 models converge, in a median of 10 iterations (range 6--34). At converge
 
 Figure~\ref{fig:profiles} shows the differences in $T$, $\log\Pg$ and $\log\Pe$ for the four reference models, and Figure~\ref{fig:rms} the RMS temperature difference over $-4\le\ltr\le0$ for all 100. Table~\ref{tab:rms} summarizes them by $\teff$. The median RMS temperature difference is 13.2\,K and the largest is 51.6\,K. The median of the per-model median $\Delta\log\Pg$ is $+0.009$\,dex, and those of $\Delta\log\Pe$ and $\Delta\log\rho$ are $+0.008$ and $+0.006$\,dex. The agreement is best between 3600 and 5500\,K, with median RMS differences of 8--9\,K, and poorest for $\teff\le3300$\,K, with a median of 20\,K. The models with the largest differences are metal-rich ($\mh\ge0$) giants at 3000--3300\,K, where H$_2$O and TiO dominate the upper-layer opacity. In the outermost layers, at $\ltr=-5$, the median difference is $-15$\,K, but it changes sign with temperature: the models at 2800--3300\,K are warmer than \marcs\ by a median of 25\,K, and the warmer ones cooler by 15--40\,K.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\columnwidth]{fig_profiles.pdf}
 \caption{Differences (\gl\ minus \marcs) in temperature, gas pressure and electron pressure for the four solar-metallicity reference models.}
 \label{fig:profiles}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\columnwidth]{fig_rms.pdf}
 \caption{RMS temperature difference from \marcs\ over $-4\le\ltr\le0$ for the 100 validation models, colored by [M/H]. Symbols distinguish scaled-solar, $\alpha$-varied and carbon-varied mixtures. Points are offset in $\teff$ by $25(\logg-1.5)$\,K for clarity.}
@@ -379,7 +379,7 @@ Because \gl\ computes the opacity for each mixture, its response to abundance ch
 
 We also computed the four reference models in plane-parallel geometry (Figure~\ref{fig:geometry}). The spherical models are 15--50\,K cooler in the upper layers, and the 3500\,K, $\logg=1$ model has a gas pressure up to 0.1\,dex lower at $\ltr=-5$. Against the spherical \marcs\ models, the RMS temperature differences of the plane-parallel \gl\ models are 19--43\,K, compared with 5--20\,K for the spherical ones. As expected, sphericity matters in the upper layers of low-gravity giants at the level of the differences between the codes.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\columnwidth]{fig_geometry.pdf}
 \caption{Spherical minus plane-parallel \gl\ models for the four reference models.}
@@ -398,7 +398,7 @@ For warmer giants, we compared plane-parallel \gl\ models with the \atlas9 model
 
 Figure~\ref{fig:atlas} shows the differences. Over $-4\le\ltr\le0$, the RMS temperature differences are 19--45\,K (median 30\,K), and the gas pressures agree to within 0.01\,dex except at 4000\,K, where \gl\ is 0.02--0.10\,dex higher, increasing with $\logg$. The structure of the differences reflects the different treatments of line opacity (sampling versus distribution functions) and line data, especially the molecular lines that become important at 4000\,K. Below $\ltr=0$ the differences reach 80--140\,K near $\ltr\approx0.7$, where the convective treatments differ. These differences are about twice those from \marcs, which shares the \gl\ physical model more closely.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \includegraphics[width=\columnwidth]{fig_atlas9.pdf}
 \caption{Differences between plane-parallel \gl\ models and \atlas9 ODFNEW models \citep{CastelliKurucz2003} with the same mixture, in temperature and gas pressure. Colors give $\teff$ and line styles $\logg$.}
