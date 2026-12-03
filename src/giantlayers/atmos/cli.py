@@ -163,7 +163,7 @@ def compute_model(args):
                  limiter=args.limiter, deep_start=args.deep_start,
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective,
-                 kappa_limit=getattr(args, "kappa_limit", 0.0),
+                 kappa_limit=getattr(args, "kappa_limit", 0.3),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
     start_grid = _start_grid_path(getattr(args, "start_grid", None))
@@ -216,7 +216,7 @@ def compute_model(args):
                          limiter=args.limiter, deep_start=args.deep_start,
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective,
-                 kappa_limit=getattr(args, "kappa_limit", 0.0),
+                 kappa_limit=getattr(args, "kappa_limit", 0.3),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
             retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
@@ -332,9 +332,9 @@ def main(argv=None):
                    help="convective flux fraction above which flux equations replace RE")
     m.add_argument("--no-re-convective", dest="re_convective", action="store_false",
                    help="leave the convective flux divergence out of the radiative-equilibrium rows")
-    m.add_argument("--kappa-limit", type=float, default=0.0,
+    m.add_argument("--kappa-limit", type=float, default=0.3,
                    help="opacity-sensitivity step limiter: per layer |dlnT| <= KAPPA_LIMIT / "
-                   "|d ln kappa_P / d ln T| (0 = off; try 0.3)")
+                   "|d ln kappa_P / d ln T| (default 0.3; 0 = off)")
     m.add_argument("--switch-min-tau", type=float, default=1e-3,
                    help="flux equations are never used above this Rosseland τ")
     m.add_argument("--start-grid", default="auto",

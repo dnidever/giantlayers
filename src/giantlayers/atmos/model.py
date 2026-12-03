@@ -57,7 +57,7 @@ class Settings:
     # absorption.  Keeps the Newton step in the linear regime where the
     # opacity changes steeply with T (C3 dissociation near 2000 K in
     # carbon-rich gas).
-    kappa_limit: float = 0.0
+    kappa_limit: float = 0.3
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
