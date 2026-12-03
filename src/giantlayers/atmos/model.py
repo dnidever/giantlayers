@@ -63,6 +63,11 @@ class Settings:
     # ∂RE_k/∂T_k cancels or flips the Planck term, drop it for that row
     # (a Λ-iteration-like step with the opacity held fixed).
     re_safeguard: bool = True
+    # Spherical hydrostatics: hold g_rad/g (not g_rad) fixed while r(τ)
+    # moves between transfer solutions.  The flux, and so g_rad, falls as
+    # 1/r² like gravity; holding g_rad fixed while g drops as layers move
+    # out drives a runaway extension of the outer layers.
+    grad_dilution: bool = False
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
@@ -156,12 +161,13 @@ class Atmosphere:
 
             newP = np.empty(n)
             g = self.local_gravity()
+            grad = self._grad_now(g)
             # top: P0 = τ0 (g − grad)/κ(P0)
             p = P[0]
             # κ ∝ P^a above the top point gives P0 = (1 + a) τ0 (g − g_rad)/κ0.
             slope = float(np.clip((lk[2, 0] - lk[0, 0]) / (lf[2] - lf[0]), 0.0, 2.0))
             for _ in range(30):
-                pn = (1 + slope) * tau[0] * max(g[0] - self.grad[0], 0.05 * g[0]) / math.exp(interp(lk, 0, math.log(p)))
+                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], 0.05 * g[0]) / math.exp(interp(lk, 0, math.log(p)))
                 if abs(pn / p - 1) < 1e-8:
                     p = pn
                     break
@@ -169,10 +175,10 @@ class Atmosphere:
             newP[0] = p
             for k in range(1, n):
                 dt = tau[k] - tau[k - 1]
-                fprev = max(g[k - 1] - self.grad[k - 1], 0.05 * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
+                fprev = max(g[k - 1] - grad[k - 1], 0.05 * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
                 p = newP[k - 1] + dt * fprev
                 for _ in range(40):
-                    fk = max(g[k] - self.grad[k], 0.05 * g[k]) / math.exp(interp(lk, k, math.log(p)))
+                    fk = max(g[k] - grad[k], 0.05 * g[k]) / math.exp(interp(lk, k, math.log(p)))
                     pn = newP[k - 1] + 0.5 * dt * (fprev + fk)
                     if abs(pn / p - 1) < 1e-10:
                         p = pn
@@ -191,6 +197,13 @@ class Atmosphere:
                 break
         self.Pg = P
         return change
+
+    def _grad_now(self, g):
+        """g_rad for the current radii (see Settings.grad_dilution)."""
+        gamma = getattr(self, "_gamma", None)
+        if self.s.grad_dilution and self.s.spherical and gamma is not None and len(gamma) == len(g):
+            return gamma * g
+        return self.grad
 
     def local_gravity(self):
         if not self.s.spherical or getattr(self, "radius", None) is None or getattr(self, "_flat", False):
@@ -283,6 +296,7 @@ class Atmosphere:
         Hlay[-1] = sol["H"][-1]
         ext = absn + sca
         self.grad = 4 * math.pi / C_LIGHT * np.sum(w * ext * Hlay, axis=1)
+        self._gamma = self.grad / self.local_gravity()
         self.prad = 4 * math.pi / C_LIGHT * np.sum(w * sol["f"] * sol["J"], axis=1)
         i5 = int(np.argmin(np.abs(lam - 5001.4)))   # 5000 Å air
         re_dk = np.sum(w * dkappa * (sol["J"] - B), axis=1)

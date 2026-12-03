@@ -166,6 +166,7 @@ def compute_model(args):
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
+                 grad_dilution=getattr(args, "grad_dilution", False),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
     start_grid = _start_grid_path(getattr(args, "start_grid", None))
@@ -221,6 +222,7 @@ def compute_model(args):
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
+                 grad_dilution=getattr(args, "grad_dilution", False),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
             retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
@@ -341,6 +343,9 @@ def main(argv=None):
                    "|d ln kappa_P / d ln T| (default 0.3; 0 = off)")
     m.add_argument("--kappa-limit-min-tau", type=float, default=1e-4,
                    help="apply --kappa-limit only at Rosseland tau >= this (default 1e-4)")
+    m.add_argument("--grad-dilution", action="store_true",
+                   help="spherical hydrostatics hold g_rad/g fixed (g_rad scaled as 1/r^2) while the "
+                   "radii move between transfer solutions")
     m.add_argument("--no-re-safeguard", dest="re_safeguard", action="store_false",
                    help="keep the full opacity term in the radiative-equilibrium rows (by default it is "
                    "dropped from a row's diagonal where it cancels or flips the Planck term)")
