@@ -1,0 +1,637 @@
+
+ ***********************
+ * BABSMA version 20.1 *
+ ***********************
+
+ Babsma.f HI k,edge(k)           2   3647.0008206568491     
+ Babsma.f HI k,edge(k)           3   8207.0035545063820     
+ Babsma.f HI k,edge(k)           4   14588.002834593892     
+ Babsma.f HI k,edge(k)           5   22794.000047787813     
+ Babsma.f HI k,edge(k)           6   32915.002767557271     
+ LAMBDA_MIN:1500
+ LAMBDA_MAX:100000
+ LAMBDA_STEP:10.0
+ MODELINPUT:s3500_g+1.0.mod
+ MARCS-FILE:.true.
+ MODELOPAC:s3500_g+1.0.opac
+ METALLICITY:0.00
+ ALPHA/Fe   :0.00
+ HELIUM     :0.00
+ R-PROCESS  :0.00
+ S-PROCESS  :0.00
+ INDIVIDUAL ABUNDANCES:81
+           3   1.04999995    
+           4   1.38000000    
+           5   2.70000005    
+           6   8.39000034    
+           7   7.78000021    
+           8   8.65999985    
+           9   4.55999994    
+          10   7.84000015    
+          11   6.17000008    
+          12   7.53000021    
+          13   6.36999989    
+          14   7.51000023    
+          15   5.36000013    
+          16   7.13999987    
+          17   5.50000000    
+          18   6.17999983    
+          19   5.07999992    
+          20   6.30999994    
+          21   3.17000008    
+          22   4.90000010    
+          23   4.00000000    
+          24   5.63999987    
+          25   5.38999987    
+          26   7.44999981    
+          27   4.92000008    
+          28   6.23000002    
+          29   4.21000004    
+          30   4.59999990    
+          31   2.88000011    
+          32   3.57999992    
+          33   2.28999996    
+          34   3.32999992    
+          35   2.55999994    
+          36   3.25000000    
+          37   2.59999990    
+          38   2.92000008    
+          39   2.21000004    
+          40   2.57999992    
+          41   1.41999996    
+          42   1.91999996    
+          44   1.84000003    
+          45   1.12000000    
+          46   1.65999997    
+          47  0.939999998    
+          48   1.76999998    
+          49   1.60000002    
+          50   2.00000000    
+          51   1.00000000    
+          52   2.19000006    
+          53   1.50999999    
+          54   2.24000001    
+          55   1.07000005    
+          56   2.17000008    
+          57   1.13000000    
+          58   1.70000005    
+          59  0.579999983    
+          60   1.45000005    
+          62   1.00000000    
+          63  0.519999981    
+          64   1.11000001    
+          65  0.280000001    
+          66   1.13999999    
+          67  0.509999990    
+          68  0.930000007    
+          69   0.00000000    
+          70   1.08000004    
+          71   5.99999987E-02
+          72  0.879999995    
+          73 -0.170000002    
+          74   1.11000001    
+          75  0.230000004    
+          76   1.25000000    
+          77   1.38000000    
+          78   1.63999999    
+          79   1.00999999    
+          80   1.13000000    
+          81  0.899999976    
+          82   2.00000000    
+          83  0.649999976    
+          90   5.99999987E-02
+          92 -0.519999981    
+ XIFIX:T
+ Following atomic species included in molecular equilibrium:
+ H  He Li Be B  C  N  O  F  Ne 
+ Na Mg Al Si P  S  Cl Ar K  Ca 
+ Sc Ti V  Cr Mn Fe Co Ni Cu Zn 
+ Ga Ge As Se Br Kr Rb Sr Y  Zr 
+ Nb Mo Tc Ru Rh Pd Ag Cd In Sn 
+ Sb Te I  Xe Cs Ba La Ce Pr Nd 
+ Pm Sm Eu Gd Tb Dy Ho Er Tm Yb 
+ Lu Hf Ta W  Re Os Ir Pt Au Hg 
+ Tl Pb Bi Po At Rn Fr Ra Ac Th 
+ Pa U                          
+ Found edge:    3647.0008206568491        3646.1008206568490        3647.0008206568491        3647.9008206568492     
+ Found edge:    8207.0035545063820        8206.1035545063824        8207.0035545063820        8207.9035545063816     
+ Found edge:    14588.002834593892        14587.102834593892        14588.002834593892        14588.902834593891     
+ Found edge:    22794.000047787813        22793.100047787811        22794.000047787813        22794.900047787814     
+ Found edge:    32915.002767557271        32914.102767557270        32915.002767557271        32915.902767557272     
+        9951  wavelengths for continuum between:    1500.00000      and    101000.000    
+ ab. changed: elt            3   1.04999995    
+ ab. changed: elt            4   1.38000000    
+ ab. changed: elt            5   2.70000005    
+ ab. changed: elt            6   8.39000034    
+ ab. changed: elt            7   7.78000021    
+ ab. changed: elt            8   8.65999985    
+ ab. changed: elt            9   4.55999994    
+ ab. changed: elt           10   7.84000015    
+ ab. changed: elt           11   6.17000008    
+ ab. changed: elt           12   7.53000021    
+ ab. changed: elt           13   6.36999989    
+ ab. changed: elt           14   7.51000023    
+ ab. changed: elt           15   5.36000013    
+ ab. changed: elt           16   7.13999987    
+ ab. changed: elt           17   5.50000000    
+ ab. changed: elt           18   6.17999983    
+ ab. changed: elt           19   5.07999992    
+ ab. changed: elt           20   6.30999994    
+ ab. changed: elt           21   3.17000008    
+ ab. changed: elt           22   4.90000010    
+ ab. changed: elt           23   4.00000000    
+ ab. changed: elt           24   5.63999987    
+ ab. changed: elt           25   5.38999987    
+ ab. changed: elt           26   7.44999981    
+ ab. changed: elt           27   4.92000008    
+ ab. changed: elt           28   6.23000002    
+ ab. changed: elt           29   4.21000004    
+ ab. changed: elt           30   4.59999990    
+ ab. changed: elt           31   2.88000011    
+ ab. changed: elt           32   3.57999992    
+ ab. changed: elt           33   2.28999996    
+ ab. changed: elt           34   3.32999992    
+ ab. changed: elt           35   2.55999994    
+ ab. changed: elt           36   3.25000000    
+ ab. changed: elt           37   2.59999990    
+ ab. changed: elt           38   2.92000008    
+ ab. changed: elt           39   2.21000004    
+ ab. changed: elt           40   2.57999992    
+ ab. changed: elt           41   1.41999996    
+ ab. changed: elt           42   1.91999996    
+ ab. changed: elt           44   1.84000003    
+ ab. changed: elt           45   1.12000000    
+ ab. changed: elt           46   1.65999997    
+ ab. changed: elt           47  0.939999998    
+ ab. changed: elt           48   1.76999998    
+ ab. changed: elt           49   1.60000002    
+ ab. changed: elt           50   2.00000000    
+ ab. changed: elt           51   1.00000000    
+ ab. changed: elt           52   2.19000006    
+ ab. changed: elt           53   1.50999999    
+ ab. changed: elt           54   2.24000001    
+ ab. changed: elt           55   1.07000005    
+ ab. changed: elt           56   2.17000008    
+ ab. changed: elt           57   1.13000000    
+ ab. changed: elt           58   1.70000005    
+ ab. changed: elt           59  0.579999983    
+ ab. changed: elt           60   1.45000005    
+ ab. changed: elt           62   1.00000000    
+ ab. changed: elt           63  0.519999981    
+ ab. changed: elt           64   1.11000001    
+ ab. changed: elt           65  0.280000001    
+ ab. changed: elt           66   1.13999999    
+ ab. changed: elt           67  0.509999990    
+ ab. changed: elt           68  0.930000007    
+ ab. changed: elt           69   0.00000000    
+ ab. changed: elt           70   1.08000004    
+ ab. changed: elt           71   5.99999987E-02
+ ab. changed: elt           72  0.879999995    
+ ab. changed: elt           73 -0.170000002    
+ ab. changed: elt           74   1.11000001    
+ ab. changed: elt           75  0.230000004    
+ ab. changed: elt           76   1.25000000    
+ ab. changed: elt           77   1.38000000    
+ ab. changed: elt           78   1.63999999    
+ ab. changed: elt           79   1.00999999    
+ ab. changed: elt           80   1.13000000    
+ ab. changed: elt           81  0.899999976    
+ ab. changed: elt           82   2.00000000    
+ ab. changed: elt           83  0.649999976    
+ ab. changed: elt           90   5.99999987E-02
+ ab. changed: elt           92 -0.519999981    
+ metallicity changed by    0.00000000      dex
+ opened unformatted
+ read record 1
+ iostat=           0
+ read record 2
+ iostat=          -1
+ mocodes3500_g+1.0_m1.0_t02_x3_z+0.00_a+0.00_c+0.00_n+0.0
+ MARCS model format is ascii     
+ s3500_g+1.0_m1.0_t02_x3_z+0.00_a+0.00_c+0.00_n+0.0
+ This model seems to be an ascii MARCS model
+  this model is SPHERICALLY SYMMETRIC
+ Beware !! Lambda standard assumed to be 5000 A
+  Make sure it is consistent with the model
+ injon; after inquire, model format (marcsformat) is: FORMATTED                     
+ UTPUT:          11           7
+ WARNING! we do not use the model abundances!!!
+ adopted abundances: 
+   12.0000000       10.9300003       8.39000034       7.78000021       8.65999985       7.84000015       6.17000008       7.53000021       6.36999989       7.51000023       7.13999987       5.07999992       6.30999994       5.63999987       7.44999981       6.23000002       3.17000008       4.90000010       4.00000000       5.38999987       4.92000008    
+ inabs done
+ ELEMENT  ATOMIC NUMBER   LOG(ABUNDANCE)
+     H             1       12.000
+     He            2       10.930
+     Li            3        1.050
+     Be            4        1.380
+     B             5        2.700
+     C             6        8.390
+     N             7        7.780
+     O             8        8.660
+     F             9        4.560
+     Ne           10        7.840
+     Na           11        6.170
+     Mg           12        7.530
+     Al           13        6.370
+     Si           14        7.510
+     P            15        5.360
+     S            16        7.140
+     Cl           17        5.500
+     Ar           18        6.180
+     K            19        5.080
+     Ca           20        6.310
+     Sc           21        3.170
+     Ti           22        4.900
+     V            23        4.000
+     Cr           24        5.640
+     Mn           25        5.390
+     Fe           26        7.450
+     Co           27        4.920
+     Ni           28        6.230
+     Cu           29        4.210
+     Zn           30        4.600
+     Ga           31        2.880
+     Ge           32        3.580
+     As           33        2.290
+     Se           34        3.330
+     Br           35        2.560
+     Kr           36        3.250
+     Rb           37        2.600
+     Sr           38        2.920
+     Y            39        2.210
+     Zr           40        2.580
+     Nb           41        1.420
+     Mo           42        1.920
+     Ru           44        1.840
+     Rh           45        1.120
+     Pd           46        1.660
+     Ag           47        0.940
+     Cd           48        1.770
+     In           49        1.600
+     Sn           50        2.000
+     Sb           51        1.000
+     Te           52        2.190
+     I            53        1.510
+     Xe           54        2.240
+     Cs           55        1.070
+     Ba           56        2.170
+     La           57        1.130
+     Ce           58        1.700
+     Pr           59        0.580
+     Nd           60        1.450
+     Sm           62        1.000
+     Eu           63        0.520
+     Gd           64        1.110
+     Tb           65        0.280
+     Dy           66        1.140
+     Ho           67        0.510
+     Er           68        0.930
+     Tm           69        0.000
+     Yb           70        1.080
+     Lu           71        0.060
+     Hf           72        0.880
+     Ta           73       -0.170
+     W            74        1.110
+     Re           75        0.230
+     Os           76        1.250
+     Ir           77        1.380
+     Pt           78        1.640
+     Au           79        1.010
+     Hg           80        1.130
+     Tl           81        0.900
+     Pb           82        2.000
+     Bi           83        0.650
+     Th           90        0.060
+     U            92       -0.520
+ MOLECPARTF. suppressing:         206  LaH                 (unknown D00)
+ MOLECPARTF. suppressing:         209  LuH                 (unknown D00)
+ MOLECPARTF. suppressing:         212  NbN                 (unknown D00)
+ MOLECPARTF. suppressing:         231  SbH                 (unknown D00)
+ MOLECPARTF. suppressing:         252  TeCl                (unknown D00)
+ MOLECPARTF. suppressing:         267  Al+ H               (unknown D00)
+ MOLECPARTF. suppressing:         267  As+ O               (unknown D00)
+ MOLECPARTF. suppressing:         269  B + O               (unknown D00)
+ H- electron affinity will be changed by -2dxi
+  data may be added in IRWIN_molecule file
+  to update older data from Tsuji
+ using Tsuji's old data for C C C H             
+ using Tsuji's old data for C C N               
+ using Tsuji's old data for B B O               
+ using Tsuji's old data for C -                 
+ using Tsuji's old data for C H -               
+ using Tsuji's old data for N O O -             
+ using Tsuji's old data for N H H -             
+ using Tsuji's old data for N N H H             
+ using Tsuji's old data for N N H H H H         
+ using Tsuji's old data for C N N               
+ using Tsuji's old data for N C N               
+ using Tsuji's old data for C C C C N N         
+ using Tsuji's old data for N O O               
+ using Tsuji's old data for N O O O             
+ using Tsuji's old data for N N O               
+ using Tsuji's old data for N N O O O O         
+ using Tsuji's old data for H N O               
+ using Tsuji's old data for H N O O             
+ using Tsuji's old data for H N O O O           
+ using Tsuji's old data for H C N O             
+ using Tsuji's old data for O -                 
+ using Tsuji's old data for O O -               
+ using Tsuji's old data for H C H O             
+ using Tsuji's old data for AlO O               
+ using Tsuji's old data for Si-                 
+ using Tsuji's old data for SiH H               
+ using Tsuji's old data for SiH H H             
+ using Tsuji's old data for SiSiC C             
+ using Tsuji's old data for SiF F               
+ using Tsuji's old data for SiClCl              
+ using Tsuji's old data for P F F               
+ using Tsuji's old data for S S O               
+ using Tsuji's old data for S O O O             
+ using Tsuji's old data for C ClCl              
+ using Tsuji's old data for C ClClCl            
+ using Tsuji's old data for C ClClClCl          
+ using Tsuji's old data for ClO O               
+ using Tsuji's old data for ClClO               
+ using Tsuji's old data for S Cl                
+ using Tsuji's old data for S ClCl              
+ using Tsuji's old data for H ClO               
+ using Tsuji's old data for C ClO               
+ using Tsuji's old data for ScSc                
+ using Tsuji's old data for ScN                 
+ using Tsuji's old data for ScO O               
+ using Tsuji's old data for ScScO               
+ using Tsuji's old data for TiC C               
+ using Tsuji's old data for TiF                 
+ using Tsuji's old data for TiCl                
+ using Tsuji's old data for V C C               
+ using Tsuji's old data for V N                 
+ using Tsuji's old data for V F F               
+ using Tsuji's old data for V ClCl              
+ using Tsuji's old data for CrN                 
+ using Tsuji's old data for CrF                 
+ using Tsuji's old data for CrF F               
+ using Tsuji's old data for CrCl                
+ using Tsuji's old data for CrClCl              
+ using Tsuji's old data for MnO O               
+ using Tsuji's old data for MnS S               
+ using Tsuji's old data for MnF F               
+ using Tsuji's old data for MnClCl              
+ using Tsuji's old data for FeS                 
+ using Tsuji's old data for FeF F               
+ using Tsuji's old data for SrSrO               
+ using Tsuji's old data for Y C C               
+ using Tsuji's old data for Y C C C C           
+ using Tsuji's old data for Y O O               
+ using Tsuji's old data for Y Y O               
+ using Tsuji's old data for Y F F               
+ using Tsuji's old data for ZrH                 
+ using Tsuji's old data for ZrC C               
+ using Tsuji's old data for ZrS                 
+ using Tsuji's old data for ZrF                 
+ using Tsuji's old data for ZrCl                
+ using Tsuji's old data for BaBaO               
+ using Tsuji's old data for LaC C               
+ using Tsuji's old data for LaN                 
+ using Tsuji's old data for LaO O               
+ using Tsuji's old data for LaLaO               
+ using Tsuji's old data for LaLaO O             
+ using Tsuji's old data for LaF F               
+ using Tsuji's old data for CeC C               
+ using Tsuji's old data for CeO O               
+ using Tsuji's old data for CeS                 
+ using Tsuji's old data for CeF                 
+ using Tsuji's old data for NdC C               
+ using Tsuji's old data for NdO                 
+ using Tsuji's old data for NdO O               
+ using Tsuji's old data for NdF                 
+ using Tsuji's old data for NdF F               
+ using Tsuji's old data for N N N H             
+ using Tsuji's old data for C C H H H H H H     
+ using Tsuji's old data for H C C C N           
+ using Tsuji's old data for C C C C C H         
+ using Tsuji's old data for C C H H H           
+ using Tsuji's old data for C C C C H H H       
+ using Tsuji's old data for C C C C H H H H     
+ using Tsuji's old data for C C C C H           
+ using Tsuji's old data for C C C C H H         
+ using Tsuji's old data for C C C H H H         
+ using Tsuji's old data for C C C H H           
+ using Tsuji's old data for C C C C N           
+ using Tsuji's old data for C H H H C N         
+ using Tsuji's old data for C C C H H H H       
+ using Tsuji's old data for C C C N             
+ Atomic partition function data read
+ MARCS model. romod=    0.00000000     rocalc=    2.00918882E-11
+ H-      
+  H      
+ FeI     
+ (H+H)   
+ H2+     
+ H2-     
+ HeI     
+ HeIff  P
+ He-     
+ C_I     
+ C_II    
+ C_Iff   
+ CIIff  P
+ C-      
+ N_I     
+ N_II    
+ N-      
+ O_I     
+ O_II    
+ O-      
+ CO-     
+ H2O-    
+ MgI    P
+ MgII   O
+ AlI    O
+ AlII   O
+ SiI    P
+ SiII   O
+ CaI   bf
+ CaII   O
+ FeII    
+ CHcont  
+ OHcont  
+ MgIff  P
+ SiIff  P
+ MeIff  O
+ H2+H2   
+ He+H2   
+ H2+H    
+ He+H    
+ e-sc    
+ H-sc    
+ H2sc    
+ He-sc   
+DATA/NHcont_Stancil_2019.dat
+tau,T,Pe,Pg,ro   1  7.428E-05   2435.2  1.403E-05  3.186E+00  2.009E-11
+ MARCS model. romod=    0.00000000     rocalc=    2.51451707E-11
+tau,T,Pe,Pg,ro   2  1.169E-04   2459.4  1.802E-05  4.026E+00  2.515E-11
+ MARCS model. romod=    0.00000000     rocalc=    3.25604751E-11
+tau,T,Pe,Pg,ro   3  1.812E-04   2486.2  2.395E-05  5.270E+00  3.256E-11
+ MARCS model. romod=    0.00000000     rocalc=    4.32942397E-11
+tau,T,Pe,Pg,ro   4  2.761E-04   2515.2  3.267E-05  7.086E+00  4.329E-11
+ MARCS model. romod=    0.00000000     rocalc=    5.85020088E-11
+tau,T,Pe,Pg,ro   5  4.138E-04   2545.3  4.525E-05  9.686E+00  5.850E-11
+ MARCS model. romod=    0.00000000     rocalc=    7.96209002E-11
+tau,T,Pe,Pg,ro   6  6.111E-04   2576.3  6.310E-05  1.334E+01  7.962E-11
+ MARCS model. romod=    0.00000000     rocalc=    1.08617261E-10
+tau,T,Pe,Pg,ro   7  8.921E-04   2607.9  8.821E-05  1.841E+01  1.086E-10
+ MARCS model. romod=    0.00000000     rocalc=    1.48082185E-10
+tau,T,Pe,Pg,ro   8  1.291E-03   2640.1  1.233E-04  2.539E+01  1.481E-10
+ MARCS model. romod=    0.00000000     rocalc=    2.01408876E-10
+tau,T,Pe,Pg,ro   9  1.860E-03   2673.2  1.722E-04  3.494E+01  2.014E-10
+ MARCS model. romod=    0.00000000     rocalc=    2.73227468E-10
+tau,T,Pe,Pg,ro  10  2.675E-03   2707.2  2.402E-04  4.797E+01  2.732E-10
+ MARCS model. romod=    0.00000000     rocalc=    3.69892478E-10
+tau,T,Pe,Pg,ro  11  3.856E-03   2743.2  3.359E-04  6.577E+01  3.699E-10
+ MARCS model. romod=    0.00000000     rocalc=    4.30020353E-10
+tau,T,Pe,Pg,ro  12  4.634E-03   2760.7  3.963E-04  7.692E+01  4.300E-10
+ MARCS model. romod=    0.00000000     rocalc=    4.99249586E-10
+tau,T,Pe,Pg,ro  13  5.576E-03   2779.3  4.682E-04  8.988E+01  4.992E-10
+ MARCS model. romod=    0.00000000     rocalc=    5.79381376E-10
+tau,T,Pe,Pg,ro  14  6.722E-03   2798.3  5.534E-04  1.050E+02  5.794E-10
+ MARCS model. romod=    0.00000000     rocalc=    6.71902700E-10
+tau,T,Pe,Pg,ro  15  8.123E-03   2817.8  6.544E-04  1.226E+02  6.719E-10
+ MARCS model. romod=    0.00000000     rocalc=    7.78620612E-10
+tau,T,Pe,Pg,ro  16  9.838E-03   2837.8  7.743E-04  1.430E+02  7.786E-10
+ MARCS model. romod=    0.00000000     rocalc=    9.01665353E-10
+tau,T,Pe,Pg,ro  17  1.195E-02   2858.3  9.165E-04  1.668E+02  9.017E-10
+ MARCS model. romod=    0.00000000     rocalc=    1.04375319E-09
+tau,T,Pe,Pg,ro  18  1.454E-02   2879.2  1.085E-03  1.945E+02  1.044E-09
+ MARCS model. romod=    0.00000000     rocalc=    1.20681087E-09
+tau,T,Pe,Pg,ro  19  1.776E-02   2900.7  1.286E-03  2.265E+02  1.207E-09
+ MARCS model. romod=    0.00000000     rocalc=    1.39384670E-09
+tau,T,Pe,Pg,ro  20  2.174E-02   2922.8  1.524E-03  2.636E+02  1.394E-09
+ MARCS model. romod=    0.00000000     rocalc=    1.60877278E-09
+tau,T,Pe,Pg,ro  21  2.670E-02   2945.4  1.808E-03  3.065E+02  1.609E-09
+ MARCS model. romod=    0.00000000     rocalc=    1.85451909E-09
+tau,T,Pe,Pg,ro  22  3.287E-02   2968.7  2.146E-03  3.561E+02  1.855E-09
+ MARCS model. romod=    0.00000000     rocalc=    2.13456652E-09
+tau,T,Pe,Pg,ro  23  4.058E-02   2992.8  2.550E-03  4.133E+02  2.135E-09
+ MARCS model. romod=    0.00000000     rocalc=    2.45326159E-09
+tau,T,Pe,Pg,ro  24  5.022E-02   3017.8  3.033E-03  4.790E+02  2.453E-09
+ MARCS model. romod=    0.00000000     rocalc=    2.81542656E-09
+tau,T,Pe,Pg,ro  25  6.232E-02   3043.8  3.613E-03  5.545E+02  2.815E-09
+ MARCS model. romod=    0.00000000     rocalc=    3.22494653E-09
+tau,T,Pe,Pg,ro  26  7.748E-02   3071.1  4.314E-03  6.410E+02  3.225E-09
+ MARCS model. romod=    0.00000000     rocalc=    3.68473718E-09
+tau,T,Pe,Pg,ro  27  9.654E-02   3099.7  5.159E-03  7.394E+02  3.685E-09
+ MARCS model. romod=    0.00000000     rocalc=    4.20026458E-09
+tau,T,Pe,Pg,ro  28  1.205E-01   3130.5  6.199E-03  8.516E+02  4.200E-09
+ MARCS model. romod=    0.00000000     rocalc=    4.77316497E-09
+tau,T,Pe,Pg,ro  29  1.505E-01   3163.8  7.486E-03  9.786E+02  4.773E-09
+ MARCS model. romod=    0.00000000     rocalc=    5.40204637E-09
+tau,T,Pe,Pg,ro  30  1.881E-01   3200.2  9.099E-03  1.121E+03  5.402E-09
+ MARCS model. romod=    0.00000000     rocalc=    6.08496231E-09
+tau,T,Pe,Pg,ro  31  2.351E-01   3240.3  1.115E-02  1.280E+03  6.085E-09
+ MARCS model. romod=    0.00000000     rocalc=    6.81186973E-09
+tau,T,Pe,Pg,ro  32  2.932E-01   3285.2  1.380E-02  1.454E+03  6.812E-09
+ MARCS model. romod=    0.00000000     rocalc=    7.56759544E-09
+tau,T,Pe,Pg,ro  33  3.644E-01   3335.7  1.730E-02  1.642E+03  7.568E-09
+ MARCS model. romod=    0.00000000     rocalc=    8.33017655E-09
+tau,T,Pe,Pg,ro  34  4.506E-01   3392.7  2.198E-02  1.841E+03  8.330E-09
+ MARCS model. romod=    0.00000000     rocalc=    9.07988795E-09
+tau,T,Pe,Pg,ro  35  5.535E-01   3456.5  2.830E-02  2.047E+03  9.080E-09
+ MARCS model. romod=    0.00000000     rocalc=    9.79431380E-09
+tau,T,Pe,Pg,ro  36  6.745E-01   3527.3  3.684E-02  2.256E+03  9.794E-09
+ MARCS model. romod=    0.00000000     rocalc=    1.04523119E-08
+tau,T,Pe,Pg,ro  37  8.153E-01   3605.4  4.834E-02  2.463E+03  1.045E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.10542597E-08
+tau,T,Pe,Pg,ro  38  9.777E-01   3690.9  6.372E-02  2.669E+03  1.105E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.15888277E-08
+tau,T,Pe,Pg,ro  39  1.164E+00   3784.5  8.396E-02  2.872E+03  1.159E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.20683818E-08
+tau,T,Pe,Pg,ro  40  1.379E+00   3886.7  1.100E-01  3.073E+03  1.207E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.25033210E-08
+tau,T,Pe,Pg,ro  41  1.626E+00   3998.3  1.427E-01  3.277E+03  1.250E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.29060220E-08
+tau,T,Pe,Pg,ro  42  1.913E+00   4120.4  1.822E-01  3.487E+03  1.291E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.32998732E-08
+tau,T,Pe,Pg,ro  43  2.250E+00   4254.4  2.286E-01  3.711E+03  1.330E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.37182177E-08
+tau,T,Pe,Pg,ro  44  2.650E+00   4401.8  2.816E-01  3.961E+03  1.372E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.41877790E-08
+tau,T,Pe,Pg,ro  45  3.131E+00   4564.6  3.414E-01  4.249E+03  1.419E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.47345087E-08
+tau,T,Pe,Pg,ro  46  3.711E+00   4744.9  4.131E-01  4.588E+03  1.473E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.53492223E-08
+tau,T,Pe,Pg,ro  47  4.412E+00   4944.9  5.222E-01  4.981E+03  1.535E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.59399356E-08
+tau,T,Pe,Pg,ro  48  5.259E+00   5166.3  7.449E-01  5.404E+03  1.594E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.63462008E-08
+tau,T,Pe,Pg,ro  49  6.291E+00   5410.7  1.243E+00  5.805E+03  1.635E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.64606586E-08
+tau,T,Pe,Pg,ro  50  7.556E+00   5679.3  2.330E+00  6.137E+03  1.646E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.62876344E-08
+tau,T,Pe,Pg,ro  51  9.103E+00   5974.5  4.656E+00  6.390E+03  1.629E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.54392712E-08
+tau,T,Pe,Pg,ro  52  1.325E+01   6598.4  1.774E+01  6.703E+03  1.544E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.47898067E-08
+tau,T,Pe,Pg,ro  53  1.932E+01   7056.8  4.186E+01  6.891E+03  1.479E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.44254813E-08
+tau,T,Pe,Pg,ro  54  2.833E+01   7372.1  7.154E+01  7.050E+03  1.443E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.42147814E-08
+tau,T,Pe,Pg,ro  55  4.196E+01   7617.5  1.057E+02  7.211E+03  1.421E-08
+ MARCS model. romod=    0.00000000     rocalc=    1.40972736E-08
+tau,T,Pe,Pg,ro  56  6.281E+01   7830.2  1.458E+02  7.389E+03  1.410E-08
+  CONTROLE: k, R, tau, log10tau, T
+           1   3.78880000E+12   7.42848351E-05  -4.12909985       2435.19995    
+           2   3.78479994E+12   1.16922994E-04  -3.93210006       2459.39990    
+           3   3.78009996E+12   1.81175739E-04  -3.74189997       2486.19995    
+           4   3.77479994E+12   2.76057777E-04  -3.55900002       2515.19995    
+           5   3.76920002E+12   4.13809117E-04  -3.38319993       2545.30005    
+           6   3.76329994E+12   6.11082593E-04  -3.21390009       2576.30005    
+           7   3.75739987E+12   8.92072450E-04  -3.04959989       2607.89990    
+           8   3.75138995E+12   1.29121949E-03  -2.88899994       2640.10010    
+           9   3.74539000E+12   1.85951579E-03  -2.73060012       2673.19995    
+          10   3.73936987E+12   2.67485343E-03  -2.57270002       2707.19995    
+          11   3.73334999E+12   3.85567220E-03  -2.41389990       2743.19995    
+          12   3.73039982E+12   4.63446788E-03  -2.33400011       2760.69995    
+          13   3.72746984E+12   5.57570765E-03  -2.25370002       2779.30005    
+          14   3.72451993E+12   6.72202464E-03  -2.17249990       2798.30005    
+          15   3.72157003E+12   8.12269095E-03  -2.09030008       2817.80005    
+          16   3.71861986E+12   9.83784348E-03  -2.00710011       2837.80005    
+          17   3.71565003E+12   1.19453827E-02  -1.92279994       2858.30005    
+          18   3.71268990E+12   1.45445419E-02  -1.83729994       2879.19995    
+          19   3.70971981E+12   1.77582446E-02  -1.75059998       2900.69995    
+          20   3.70674998E+12   2.17420235E-02  -1.66270006       2922.80005    
+          21   3.70377989E+12   2.66993046E-02  -1.57350004       2945.39990    
+          22   3.70079983E+12   3.28700244E-02  -1.48319995       2968.69995    
+          23   3.69783996E+12   4.05788720E-02  -1.39170003       2992.80005    
+          24   3.69486987E+12   5.02226874E-02  -1.29910004       3017.80005    
+          25   3.69191000E+12   6.23160638E-02  -1.20539999       3043.80005    
+          26   3.68895984E+12   7.74818510E-02  -1.11080003       3071.10010    
+          27   3.68601989E+12   9.65383723E-02  -1.01530004       3099.69995    
+          28   3.68309987E+12  0.120475851     -0.919099987       3130.50000    
+          29   3.68020003E+12  0.150522009     -0.822399974       3163.80005    
+          30   3.67732982E+12  0.188148171     -0.725499988       3200.19995    
+          31   3.67449997E+12  0.235071525     -0.628799975       3240.30005    
+          32   3.67173986E+12  0.293156832     -0.532899976       3285.19995    
+          33   3.66906992E+12  0.364418149     -0.438400000       3335.69995    
+          34   3.66652005E+12  0.450609148     -0.346199989       3392.69995    
+          35   3.66410990E+12  0.553477526     -0.256900012       3456.50000    
+          36   3.66185388E+12  0.674528003     -0.171000019       3527.30005    
+          37   3.65976302E+12  0.815267265      -8.86999965E-02   3605.39990    
+          38   3.65781896E+12  0.977687359      -9.80000012E-03   3690.89990    
+          39   3.65599995E+12   1.16439414       6.61000088E-02   3784.50000    
+          40   3.65427399E+12   1.37911344      0.139599994       3886.69995    
+          41   3.65259994E+12   1.62629747      0.211199984       3998.30005    
+          42   3.65092903E+12   1.91337454      0.281800002       4120.39990    
+          43   3.64919993E+12   2.25009060      0.352200001       4254.39990    
+          44   3.64734107E+12   2.65033031      0.423299998       4401.79980    
+          45   3.64527695E+12   3.13112211      0.495700002       4564.60010    
+          46   3.64294386E+12   3.71107745      0.569500029       4744.89990    
+          47   3.64034995E+12   4.41163921      0.644599974       4944.89990    
+          48   3.63764987E+12   5.25896168      0.720899999       5166.29980    
+          49   3.63516998E+12   6.29071426      0.798699975       5410.70020    
+          50   3.63311006E+12   7.55614042      0.878300011       5679.29980    
+          51   3.63153981E+12   9.10332489      0.959200025       5974.50000    
+          52   3.62931002E+12   13.2525673       1.12230003       6598.39990    
+          53   3.62794005E+12   19.3152351       1.28590000       7056.79980    
+          54   3.62679999E+12   28.3269653       1.45220006       7372.10010    
+          55   3.62564000E+12   41.9565697       1.62279999       7617.50000    
+          56   3.62435995E+12   62.8058319       1.79799998       7830.20020    

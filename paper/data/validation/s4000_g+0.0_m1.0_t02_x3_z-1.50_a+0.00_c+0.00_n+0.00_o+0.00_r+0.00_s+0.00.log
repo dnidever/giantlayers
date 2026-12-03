@@ -1,0 +1,17 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT|  875.99 K at k=75  flux err 3.46e+01 (all 3.5e+01)  RE err 1.06e-02  undamped 860.12 K  damp 0.30  27s  T0 2609 T(τ=1) 4486  k0 40 kc 52  g_rad/g 0.20
+it  1 max|dT|   83.76 K at k=0  flux err 8.64e-02 (all 8.6e-02)  RE err 1.16e-02  undamped 418.71 K  damp 0.31  21s  T0 2526 T(τ=1) 4484  k0 40 kc 53  g_rad/g 0.04
+it  2 max|dT|   81.07 K at k=0  flux err 1.15e-01 (all 1.2e-01)  RE err 1.41e-02  undamped 382.42 K  damp 0.33  21s  T0 2445 T(τ=1) 4483  k0 40 kc 53  g_rad/g 0.04
+it  3 max|dT|   78.71 K at k=1  flux err 5.66e-02 (all 5.7e-02)  RE err 1.86e-02  undamped 328.04 K  damp 0.37  21s  T0 2366 T(τ=1) 4483  k0 40 kc 53  g_rad/g 0.04
+it  4 max|dT|   78.78 K at k=2  flux err 4.10e-02 (all 4.1e-02)  RE err 2.31e-02  undamped 226.25 K  damp 0.54  21s  T0 2294 T(τ=1) 4485  k0 40 kc 53  g_rad/g 0.04
+it  5 max|dT|   79.90 K at k=5  flux err 2.25e-02 (all 2.2e-02)  RE err 2.07e-02  undamped 119.70 K  damp 1.00  21s  T0 2239 T(τ=1) 4487  k0 40 kc 53  g_rad/g 0.04
+it  6 max|dT|   46.78 K at k=7  flux err 7.20e-03 (all 7.2e-03)  RE err 6.84e-03  undamped 51.45 K  damp 1.00  21s  T0 2229 T(τ=1) 4489  k0 40 kc 53  g_rad/g 0.04
+it  7 max|dT|   22.22 K at k=8  flux err 8.03e-03 (all 8.0e-03)  RE err 2.47e-03  undamped 22.65 K  damp 1.00  20s  T0 2227 T(τ=1) 4489  k0 40 kc 53  g_rad/g 0.04
+it  8 max|dT|    9.85 K at k=9  flux err 3.59e-03 (all 3.6e-03)  RE err 9.65e-04  undamped 9.88 K  damp 1.00  18s  T0 2225 T(τ=1) 4489  k0 40 kc 53  g_rad/g 0.04
+it  9 max|dT|    4.27 K at k=9  flux err 1.04e-03 (all 2.5e-03)  RE err 3.92e-04  undamped 4.28 K  damp 1.00  17s  T0 2225 T(τ=1) 4489  k0 40 kc 53  g_rad/g 0.04
+it 10 max|dT|    1.84 K at k=9  flux err 3.24e-04 (all 2.4e-03)  RE err 1.80e-04  undamped 1.84 K  damp 1.00  16s  T0 2225 T(τ=1) 4489  k0 40 kc 53  g_rad/g 0.04
+it 11 max|dT|    0.80 K at k=9  flux err 1.00e-04 (all 2.4e-03)  RE err 8.50e-05  undamped 0.80 K  damp 1.00  16s  T0 2225 T(τ=1) 4489  k0 40 kc 53  g_rad/g 0.04
+it 12 max|dT|    0.36 K at k=9  flux err 5.91e-05 (all 2.4e-03)  RE err 3.78e-05  undamped 0.36 K  damp 1.00  15s  T0 2225 T(τ=1) 4489  k0 40 kc 53  g_rad/g 0.04
+wrote /home/x51j468/giantlayers-paper-runs/validation/s4000_g+0.0_m1.0_t02_x3_z-1.50_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged

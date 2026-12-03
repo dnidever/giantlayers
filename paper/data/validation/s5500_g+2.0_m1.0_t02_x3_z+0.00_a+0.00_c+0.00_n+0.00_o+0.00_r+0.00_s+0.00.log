@@ -1,0 +1,12 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT| 1181.14 K at k=75  flux err 3.83e+01 (all 3.8e+01)  RE err 1.67e-03  undamped 1116.12 K  damp 1.00  29s  T0 3670 T(τ=1) 5973  k0 40 kc 49  g_rad/g 0.15
+it  1 max|dT|   50.69 K at k=0  flux err 1.01e-01 (all 1.0e-01)  RE err 8.36e-04  undamped 66.29 K  damp 1.00  19s  T0 3721 T(τ=1) 5956  k0 40 kc 50  g_rad/g 0.03
+it  2 max|dT|   25.60 K at k=48  flux err 4.59e-02 (all 4.6e-02)  RE err 1.44e-04  undamped 34.30 K  damp 1.00  19s  T0 3714 T(τ=1) 5952  k0 40 kc 50  g_rad/g 0.03
+it  3 max|dT|   14.48 K at k=47  flux err 7.70e-02 (all 7.7e-02)  RE err 6.14e-05  undamped 14.50 K  damp 1.00  18s  T0 3709 T(τ=1) 5952  k0 40 kc 50  g_rad/g 0.04
+it  4 max|dT|    3.03 K at k=46  flux err 2.50e-02 (all 2.5e-02)  RE err 2.25e-05  undamped 5.30 K  damp 1.00  18s  T0 3709 T(τ=1) 5952  k0 40 kc 50  g_rad/g 0.03
+it  5 max|dT|    2.64 K at k=49  flux err 9.88e-03 (all 9.9e-03)  RE err 3.61e-06  undamped 4.93 K  damp 1.00  18s  T0 3710 T(τ=1) 5953  k0 40 kc 50  g_rad/g 0.03
+it  6 max|dT|    1.26 K at k=75  flux err 7.19e-03 (all 7.2e-03)  RE err 1.13e-06  undamped 1.80 K  damp 1.00  18s  T0 3709 T(τ=1) 5953  k0 40 kc 50  g_rad/g 0.03
+it  7 max|dT|    0.36 K at k=47  flux err 2.04e-03 (all 2.1e-03)  RE err 2.11e-07  undamped 0.36 K  damp 1.00  17s  T0 3710 T(τ=1) 5953  k0 40 kc 50  g_rad/g 0.03
+wrote /home/x51j468/giantlayers-paper-runs/validation/s5500_g+2.0_m1.0_t02_x3_z+0.00_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged

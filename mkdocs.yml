@@ -12,3 +12,4 @@ nav:
   - Advanced usage: advanced.md
   - Spherical model: spherical.md
   - Validation: validation.md
+  - Opacity-sampling solver: atmos.md

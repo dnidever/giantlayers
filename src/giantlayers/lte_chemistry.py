@@ -12,6 +12,15 @@ from pathlib import Path
 from .hminus import K_B, K_EV, SAHA
 
 AMU = 1.66053906660e-24
+
+# The compiled Newton solver is used when numba is available; set
+# GIANTLAYERS_PURE_PYTHON_CHEMISTRY=1 to force the reference implementation.
+import os as _os
+_PURE_PYTHON = bool(_os.environ.get("GIANTLAYERS_PURE_PYTHON_CHEMISTRY"))
+try:
+    from . import _chemistry_kernel as _kernel
+except ImportError:  # numba not installed
+    _kernel = None
 DEFAULT_TABLE = files("giantlayers.data").joinpath("barklem_collet.json")
 
 
@@ -29,7 +38,12 @@ class GasState:
 class Thermochemistry:
     """Tabulated ionization and neutral molecular equilibrium data."""
 
-    def __init__(self, path=None):
+    def __init__(self, path=None, extend_to=None):
+        """``extend_to`` (K) extrapolates the tables beyond their last
+        temperature (10 000 K for Barklem & Collet): partition functions as
+        power laws in T from the last two points, and molecular log Kp
+        linearly in 1/T.  Only neutral and singly ionized atoms are in the
+        network, so above ~15 000 K second ionization is missing."""
         if path is None:
             path = DEFAULT_TABLE
         elif not isinstance(path, Path):
@@ -39,6 +53,35 @@ class Thermochemistry:
         self.temperatures = values["temperatures"]
         self.atoms = values["atoms"]
         self.molecules = values["molecules"]
+        if extend_to is not None and extend_to > self.temperatures[-1]:
+            self._extend(float(extend_to))
+
+    def _extend(self, top, step=2000.0):
+        temps = list(self.temperatures)
+        t1, t2 = temps[-2], temps[-1]
+        new = []
+        t = t2
+        while t < top:
+            t = min(t + step, top)
+            new.append(t)
+
+        def power_law(values):
+            values = list(values)
+            slope = max(0.0, math.log(values[-1] / values[-2]) / math.log(t2 / t1))
+            return values + [values[-1] * (x / t2)**slope for x in new]
+
+        def inverse_t(values):
+            values = list(values)
+            slope = (values[-1] - values[-2]) / (1 / t2 - 1 / t1)
+            return values + [values[-1] + slope * (1 / x - 1 / t2) for x in new]
+
+        self.atoms = {name: dict(data, neutral_q=power_law(data["neutral_q"]),
+                                 ion_q=power_law(data["ion_q"]))
+                      for name, data in self.atoms.items()}
+        self.molecules = {name: dict(data, q=power_law(data["q"]),
+                                     log10_kp_cgs=inverse_t(data["log10_kp_cgs"]))
+                          for name, data in self.molecules.items()}
+        self.temperatures = temps + new
 
     def solve(self, temperature, gas_pressure, abundances, tolerance=1e-10, initial=None):
         """Solve element conservation, charge neutrality and the ideal-gas law.
@@ -56,12 +99,90 @@ class Thermochemistry:
                 raise
             # A warmer solution supplies a starting point for molecule-rich
             # states in which an atomic gas is a poor initial approximation.
-            state = self._solve_equilibrium(start, gas_pressure, abundances, tolerance, None)
-            steps = math.ceil((start-temperature)/75.0)
-            for i in range(1, steps+1):
-                t = start + (temperature-start)*(i/steps)
-                state = self._solve_equilibrium(t, gas_pressure, abundances, tolerance, state)
-            return state
+            try:
+                state = self._solve_equilibrium(start, gas_pressure, abundances, tolerance, None)
+                steps = math.ceil((start-temperature)/75.0)
+                for i in range(1, steps+1):
+                    t = start + (temperature-start)*(i/steps)
+                    state = self._solve_equilibrium(t, gas_pressure, abundances, tolerance, state)
+                return state
+            except RuntimeError:
+                if not self._near_unit_c_over_o(abundances):
+                    raise
+                return self._solve_c_over_o_continuation(temperature, gas_pressure, abundances,
+                                                         tolerance)
+
+    @staticmethod
+    def _near_unit_c_over_o(abundances, width=0.15):
+        c, o = abundances.get("C"), abundances.get("O")
+        return c is not None and o is not None and abs(c - o) < width
+
+    def _solve_c_over_o_continuation(self, temperature, gas_pressure, abundances, tolerance,
+                                     offset=0.3, steps=12):
+        """C/O ≈ 1 in cool gas is stiff: nearly all C and O are in CO, and the free C
+        and O change by orders of magnitude with which one is in excess.  Solve with
+        C moved away from O and walk it back in small steps."""
+        target = abundances["C"]
+        side = -1.0 if target <= abundances["O"] else 1.0
+        try:
+            return self._walk_c(temperature, gas_pressure, abundances, tolerance,
+                                abundances["O"] + side * offset, steps)
+        except RuntimeError:
+            # the CO-saturation crossover can fold: approach from the other side
+            return self._walk_c(temperature, gas_pressure, abundances, tolerance,
+                                abundances["O"] - side * offset, steps)
+
+    def _walk_c(self, temperature, gas_pressure, abundances, tolerance, c, steps):
+        target = abundances["C"]
+        state = self.solve(temperature, gas_pressure, {**abundances, "C": c}, tolerance)
+        step = (target - c) / steps
+        while c != target:
+            nxt = target if abs(target - c) <= abs(step) else c + step
+            try:
+                state = self._solve_equilibrium(temperature, gas_pressure,
+                                                {**abundances, "C": nxt}, tolerance, state)
+                c = nxt
+                step *= 1.5
+            except RuntimeError:
+                step *= 0.5
+                if abs(step) < 1e-5:
+                    raise
+        return state
+
+    def _solve_compiled(self, temperature, particles, abundances, tolerance, initial, elements,
+                        e_index, ratios, abundance_ratios, species, atomic_only, q, masses,
+                        mass_per_hydrogen):
+        import numpy as np
+        flat = self._flat_terms(temperature, tuple(abundances.items()))
+        if initial is not None:
+            x = [math.log(initial.number_densities[e]) for e in elements]
+            x.extend((math.log(initial.electron_density),
+                      math.log(initial.mass_density/mass_per_hydrogen)))
+        else:
+            nuclei_scale = particles / math.fsum(abundance_ratios.values())
+            x = [math.log(r * nuclei_scale) for r in ratios]
+            x.extend((math.log(particles * 1e-4), math.log(nuclei_scale)))
+        status, x, pops, ao_n, ao_c, error = _kernel.newton(
+            np.array(x, float), tolerance, *flat, math.log(particles), e_index)
+        if status == _kernel.STALLED:
+            raise RuntimeError(f"LTE chemistry step stalled at residual {error:.3g}")
+        if status == _kernel.SINGULAR:
+            raise RuntimeError("Singular chemical-equilibrium Jacobian")
+        if status == _kernel.NOT_CONVERGED:
+            raise RuntimeError("LTE chemistry did not converge")
+        numbers = dict.fromkeys(q, 0.0)
+        numbers.update(zip((entry[0] for entry in species), pops.tolist()))
+        for (neutral, ion, _, _), n, c in zip(atomic_only, ao_n.tolist(), ao_c.tolist()):
+            numbers[neutral], numbers[ion] = n, c
+        density = math.exp(x[-1]) * mass_per_hydrogen
+        return GasState(temperature, numbers["e-"], density, numbers, q.copy(), masses.copy(), error)
+
+    @lru_cache(maxsize=512)
+    def _flat_terms(self, temperature, abundance_items):
+        (elements, e_index, ratios, abundance_ratios, kt, species, elemental_terms,
+         positive, negative, atomic_only, q, masses, mass_per_hydrogen) = self._equilibrium_terms(
+            temperature, abundance_items)
+        return _flatten(species, elemental_terms, positive, negative, atomic_only, ratios)
 
     @lru_cache(maxsize=512)
     def _equilibrium_terms(self, temperature, abundance_items):
@@ -158,6 +279,10 @@ class Thermochemistry:
             temperature, tuple(abundances.items())
         )
         particles = gas_pressure / kt
+        if _kernel is not None and not _PURE_PYTHON:
+            return self._solve_compiled(temperature, particles, abundances, tolerance, initial,
+                                        elements, e_index, ratios, abundance_ratios, species,
+                                        atomic_only, q, masses, mass_per_hydrogen)
         size = e_index + 2
         all_particles = tuple((i, 1) for i in range(len(species)))
         log_ratios = [math.log(ratio) for ratio in ratios]
@@ -240,6 +365,27 @@ class Thermochemistry:
             else:
                 raise RuntimeError(f"LTE chemistry step stalled at residual {error:.3g}")
         raise RuntimeError("LTE chemistry did not converge")
+
+
+def _flatten(species, elemental_terms, positive, negative, atomic_only, ratios):
+    """Array form of the mass-action network for the compiled solver."""
+    import numpy as np
+    sp_c = np.array([c for _, _, c in species], float)
+    pw_start = np.cumsum([0] + [len(p) for _, p, _ in species]).astype(np.int64)
+    pw_idx = np.array([i for _, p, _ in species for i, _ in p], np.int64)
+    pw_val = np.array([v for _, p, _ in species for _, v in p], float)
+    et_start = np.cumsum([0] + [len(t) for t in elemental_terms]).astype(np.int64)
+    et_k = np.array([k for t in elemental_terms for k, _ in t], np.int64)
+    et_m = np.array([m for t in elemental_terms for _, m in t], float)
+    pos_k = np.array([k for k, _ in positive], np.int64)
+    pos_m = np.array([m for _, m in positive], float)
+    neg_k = np.array([k for k, _ in negative], np.int64)
+    neg_m = np.array([m for _, m in negative], float)
+    ao_ratio = np.array([r for _, _, r, _ in atomic_only], float)
+    ao_saha = np.array([s for _, _, _, s in atomic_only], float)
+    log_ratios = np.log(np.array(ratios, float))
+    return (sp_c, pw_start, pw_idx, pw_val, et_start, et_k, et_m, pos_k, pos_m, neg_k, neg_m,
+            ao_ratio, ao_saha, log_ratios)
 
 
 def _linear_solve(matrix, rhs):

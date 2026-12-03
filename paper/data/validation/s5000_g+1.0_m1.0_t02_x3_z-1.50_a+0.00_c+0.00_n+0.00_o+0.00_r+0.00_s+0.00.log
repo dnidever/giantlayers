@@ -1,0 +1,14 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT| 1210.01 K at k=75  flux err 5.74e+01 (all 5.7e+01)  RE err 1.22e-03  undamped 1134.57 K  damp 0.82  26s  T0 3337 T(τ=1) 5454  k0 40 kc 49  g_rad/g 0.29
+it  1 max|dT|   81.33 K at k=1  flux err 1.05e-01 (all 1.0e-01)  RE err 8.82e-04  undamped 98.00 K  damp 1.00  20s  T0 3418 T(τ=1) 5435  k0 40 kc 50  g_rad/g 0.05
+it  2 max|dT|   23.50 K at k=1  flux err 1.05e-01 (all 1.1e-01)  RE err 4.18e-04  undamped 49.41 K  damp 1.00  18s  T0 3400 T(τ=1) 5432  k0 40 kc 50  g_rad/g 0.05
+it  3 max|dT|   16.95 K at k=1  flux err 2.68e-01 (all 2.7e-01)  RE err 1.78e-04  undamped 22.85 K  damp 1.00  18s  T0 3387 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.05
+it  4 max|dT|    5.38 K at k=54  flux err 1.73e-01 (all 1.7e-01)  RE err 4.18e-05  undamped 7.50 K  damp 1.00  16s  T0 3388 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.05
+it  5 max|dT|    2.29 K at k=49  flux err 7.90e-02 (all 7.9e-02)  RE err 2.72e-05  undamped 6.60 K  damp 1.00  17s  T0 3390 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.05
+it  6 max|dT|    2.09 K at k=66  flux err 1.60e-01 (all 1.6e-01)  RE err 1.22e-05  undamped 4.74 K  damp 1.00  16s  T0 3390 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.05
+it  7 max|dT|    1.78 K at k=66  flux err 1.12e-01 (all 1.1e-01)  RE err 2.45e-06  undamped 2.64 K  damp 1.00  16s  T0 3390 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.05
+it  8 max|dT|    0.92 K at k=66  flux err 4.15e-02 (all 4.1e-02)  RE err 2.38e-07  undamped 0.94 K  damp 1.00  15s  T0 3390 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.05
+it  9 max|dT|    0.05 K at k=66  flux err 2.96e-03 (all 3.0e-03)  RE err 9.09e-08  undamped 0.06 K  damp 1.00  14s  T0 3390 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.05
+wrote /home/x51j468/giantlayers-paper-runs/validation/s5000_g+1.0_m1.0_t02_x3_z-1.50_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged

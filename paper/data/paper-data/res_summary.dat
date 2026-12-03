@@ -1,0 +1,5 @@
+name max_abs_dT_deep025 max_abs_dT_sub2 max_abs_dT_sub4 dlogkR_tau1_sub2 dlogkR_tau1_sub4 conv_default conv_deep025 conv_sub2 conv_sub4
+t3500_gp1d0_zp0d00_ap0d00_cp0d00 12.9 5.5 9.4 0.0006 -0.0004 1 1 1 1
+t4000_gp1d5_zp0d00_ap0d00_cp0d00 13.0 2.0 4.9 0.0000 -0.0004 1 1 1 1
+t4500_gp2d0_zp0d00_ap0d00_cp0d00 10.7 2.9 5.9 -0.0005 -0.0002 1 1 1 1
+t5000_gp2d0_zp0d00_ap0d00_cp0d00 8.5 1.7 7.9 -0.0008 -0.0002 1 1 1 1

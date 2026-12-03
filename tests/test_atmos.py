@@ -1,0 +1,188 @@
+"""Unit tests for the opacity-sampling atmosphere package (giantlayers.atmos)."""
+
+import math
+
+import numpy as np
+import pytest
+
+
+def test_voigt_matches_faddeeva():
+    from scipy.special import wofz
+    from giantlayers.atmos.linetables import _voigt
+    for a in (1e-4, 1e-2, 0.3, 3.0):
+        for v in (0.0, 0.5, 2.0, 8.0, 50.0):
+            ref = wofz(v + 1j * a).real
+            assert _voigt(a, v) == pytest.approx(ref, rel=2e-3, abs=1e-12)
+
+
+def test_continuum_table_parses():
+    from giantlayers.atmos.continuum import read_jonabs
+    comps = read_jonabs()
+    assert len(comps) == 52
+    assert all(c.values.shape == (len(c.temperatures), len(c.wavelengths)) for c in comps)
+
+
+def test_holtsmark_normalised():
+    from giantlayers.atmos.hydrogen import holtsmark_table
+    lb, lh = holtsmark_table(400)
+    beta = np.exp(lb)
+    total = np.trapezoid(np.exp(lh) * beta, lb) + 2 / 3 * 1.496 * beta[-1]**-1.5
+    assert total == pytest.approx(1.0, rel=0.02)
+
+
+def _gray(teff=5000.0, n=60):
+    sig = 5.670374e-5
+    tau = np.logspace(-5, 2, n)
+    T = (0.75 * teff**4 * (tau + 2 / 3))**0.25
+    B = (sig * T**4 / np.pi)[:, None]
+    return sig, tau, B
+
+
+@pytest.mark.parametrize("eps", [1.0, 0.1])
+def test_plane_parallel_gray_flux(eps):
+    from giantlayers.atmos import transfer as tr
+    sig, tau, B = _gray()
+    chi = np.ones((len(tau), 1))
+    g = tr.plane_parallel_geometry(tau, 6)
+    r = tr.solve(g, chi, np.full_like(chi, eps), B, iterations=4)
+    F = 4 * np.pi * r["H"][:, 0] / (sig * 5000.0**4)
+    assert np.all(np.abs(F - 1) < 0.03)
+
+
+def test_spherical_moment_equation_conserves_flux():
+    """Discrete identity: Δ(r² H) equals the energy source r² χ ε (J − B) Δr."""
+    from giantlayers.atmos import transfer as tr
+    sig, tau, B = _gray()
+    n = len(tau)
+    R, H = 1e12, 2e10
+    r = R - H * np.log(tau)
+    chi = (tau / H)[:, None]
+    eps = np.full((n, 1), 0.5)
+    g = tr.spherical_geometry(r, 8)
+    sol = tr.solve(g, chi, eps, B, iterations=3)
+    J, Hint, q = sol["J"][:, 0], sol["H"][:, 0], sol["q"][:, 0]
+    rm2 = (0.5 * (r[1:] + r[:-1]))**2
+    flux = rm2 * Hint
+    dx = 0.5 * (q[1:] * chi[1:, 0] + q[:-1] * chi[:-1, 0]) * np.abs(np.diff(r))
+    k = np.arange(1, n - 1)
+    source = 0.5 * (dx[k - 1] + dx[k]) * r[k]**2 / q[k] * eps[k, 0] * (J[k] - B[k, 0])
+    assert np.allclose(flux[k] - flux[k - 1], source, rtol=1e-6, atol=1e-8 * np.abs(flux).max())
+
+
+def test_kurucz_molecular_reader(tmp_path):
+    from giantlayers.atmos.linelists import read_kurucz_molecular
+    text = ("  292.5406 -7.204 23.5  9015.108 23.5 -43188.402 607X04 1 23A22F1   12 617\n"
+            "  292.5875 -7.203 23.5  9101.999 23.5 -43269.808 607X04 2 24A22E2   13 617\n")
+    path = tmp_path / "cn.asc"
+    path.write_text(text)
+    d = read_kurucz_molecular(path)
+    assert len(d["wavelength"]) == 2
+    # air → vacuum near 2925 Å adds about 0.86 Å
+    assert d["wavelength"][0] == pytest.approx(2926.26, abs=0.05)
+    # 13C14N line carries the 13C fraction
+    assert d["log_gf"][1] - (-7.203) == pytest.approx(math.log10(0.01107 * 0.99636), abs=1e-3)
+    assert d["lower_ev"][0] == pytest.approx(9015.108 / 8065.544, rel=1e-4)
+
+
+def test_grids():
+    from giantlayers.atmos.model import _default_grid, computation_grid
+    g = _default_grid()
+    assert len(g) == 56 and g[0] == -5.0 and g[-1] == 2.0
+    c = computation_grid(0.05)
+    assert set(np.round(g, 3)) <= set(np.round(c, 3))
+    assert np.allclose(np.diff(c[c >= 0.5]), 0.05)
+
+
+def test_exomol_xsec_table(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    from giantlayers.atmos.xsec import build_species_xsec
+
+    nu = np.linspace(1000.0, 5000.0, 401)
+    t = np.array([1000.0, 2000.0, 3000.0])
+    p = np.array([1e-4, 1e-3])
+    sig = np.ones((2, 3, nu.size)) * 1e-20
+    sig[:, 1, :] = 1e-19
+    path = tmp_path / "x.h5"
+    with h5py.File(path, "w") as f:
+        f["t"], f["p"], f["bin_edges"], f["xsecarr"] = t, p, nu, sig
+    grid = np.array([15000.0, 30000.0, 1e8 / 3000.0, 1e8 / 9000.0])   # last outside
+    temps, logp, table, floor = build_species_xsec(path, grid)
+    assert table.shape == (len(temps), 1, 4)
+    k = int(np.argmin(np.abs(temps - 2000.0)))
+    assert abs(table[k, 0, 2] - np.interp(temps[k], t, np.log10(sig[0, :, 0]))) < 1e-6
+    assert table[-1, 0, 2] == pytest.approx(-20.0)         # clamped above 3000 K
+    assert table[k, 0, 3] == -60.0                          # outside the ExoMol range
+
+
+def test_exomol_line_reader(tmp_path):
+    from giantlayers.atmos.linelists import read_exomol
+    (tmp_path / "x.states").write_text("1 0.000000 2 0\n2 1000.000000 6 1\n3 20000.0 4 1\n")
+    (tmp_path / "x.trans").write_text("2 1 10.0\n3 1 1.0e7\n3 2 0.0\n")
+    lines = read_exomol(tmp_path / "x.states", tmp_path / "x.trans")
+    assert len(lines["wavelength"]) == 2   # A = 0 dropped
+    np.testing.assert_allclose(lines["wavelength"], [1e5, 5000.0])
+    np.testing.assert_allclose(10**lines["log_gf"], [1.4992 * 6 * 10.0 / 1000.0**2,
+                                                     1.4992 * 4 * 1e7 / 20000.0**2])
+    np.testing.assert_allclose(lines["lower_ev"], [0.0, 0.0])
+
+
+def test_chemistry_extension():
+    from giantlayers.lte_chemistry import Thermochemistry
+    base = Thermochemistry()
+    ext = Thermochemistry(extend_to=20000.0)
+    assert ext.temperatures[:len(base.temperatures)] == base.temperatures
+    assert ext.temperatures[-1] == 20000.0
+    ab = {"H": 12.0, "He": 10.93, "C": 8.39, "N": 7.78, "O": 8.66, "Fe": 7.45}
+    for t in (4000.0, 9500.0):
+        a, b = base.solve(t, 1e3, ab), ext.solve(t, 1e3, ab)
+        assert a.electron_density == pytest.approx(b.electron_density, rel=1e-9)
+    hot = ext.solve(15000.0, 1e3, ab)
+    n = hot.number_densities
+    assert n["H+"] > n["H"]                      # hydrogen mostly ionized
+    assert hot.partition_functions["Fe"] > base.solve(10000.0, 1e3, ab).partition_functions["Fe"]
+
+
+def test_start_grid_interpolation(tmp_path):
+    from giantlayers.atmos.startgrid import LOG_TAU, StartGrid
+    params = np.array([[3000.0, 0.0, 0.0, 0.0, 0.0], [3500.0, 0.0, 0.0, 0.0, 0.0]])
+    ratios = np.array([np.full(len(LOG_TAU), 0.8), np.full(len(LOG_TAU), 0.9)], np.float32)
+    np.savez(tmp_path / "g.npz", params=params, ratios=ratios, log_tau=LOG_TAU,
+             names=np.array(["a", "b"]))
+    g = StartGrid(tmp_path / "g.npz")
+    T, d = g.start_temperature(np.array([-2.0, 0.0]), 3000.0, 0.0)
+    np.testing.assert_allclose(T, 2400.0)          # exact match uses that model
+    assert d == 0.0
+    T, d = g.start_temperature(np.array([0.0]), 3250.0, 0.0)
+    np.testing.assert_allclose(T, 3250.0 * 0.85, rtol=1e-6)   # equidistant: mean ratio
+
+
+def test_start_grid_path_resolution():
+    from giantlayers.atmos.cli import _start_grid_path
+    assert _start_grid_path("none") is None
+    assert _start_grid_path(None) is None
+    assert _start_grid_path("idx.npz") == "idx.npz"
+    auto = _start_grid_path("auto")
+    assert auto is None or auto.endswith("atmos_startgrid.npz")
+
+
+def test_start_grid_composition_from_mixture():
+    import argparse
+    from giantlayers.atmos.cli import _MARCS_SOLAR, _composition
+    a = argparse.Namespace(abundances=None, metallicity=-1.0, alpha=0.4)
+    assert _composition(a, {}) == (-1.0, 0.4)
+    a.abundances = "mix.json"
+    ab = {e: v - 1.0 + (0.4 if e != "Fe" else 0.0) for e, v in _MARCS_SOLAR.items()}
+    mh, am = _composition(a, ab)
+    assert abs(mh + 1.0) < 1e-9 and abs(am - 0.4) < 1e-9
+
+
+def test_chemistry_c_over_o_near_unity():
+    import json
+    from importlib.resources import files
+    from giantlayers.lte_chemistry import Thermochemistry
+    ch = Thermochemistry(extend_to=20000)
+    ab = json.load(open(files("giantlayers.examples").joinpath("solar-gs98.json")))
+    ab = {k: (v - 1.0 if k not in ("H", "He") else v) for k, v in ab.items()}
+    ab["C"] = ab["O"] - 0.02
+    state = ch.solve(1337.0, 0.05, ab)
+    assert state.number_densities["CO"] > 0

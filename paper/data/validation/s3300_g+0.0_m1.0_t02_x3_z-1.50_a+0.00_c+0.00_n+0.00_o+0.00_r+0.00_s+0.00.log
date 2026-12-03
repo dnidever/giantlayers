@@ -1,0 +1,14 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT|  987.67 K at k=75  flux err 6.13e+01 (all 6.1e+01)  RE err 3.32e-02  undamped 970.65 K  damp 0.49  27s  T0 2071 T(τ=1) 3790  k0 40 kc 54  g_rad/g 0.05
+it  1 max|dT|   80.18 K at k=29  flux err 3.89e-02 (all 9.7e-02)  RE err 4.01e-02  undamped 105.55 K  damp 1.00  21s  T0 2027 T(τ=1) 3769  k0 40 kc 55  g_rad/g 0.01
+it  2 max|dT|   52.11 K at k=8  flux err 3.34e-02 (all 4.4e-02)  RE err 4.22e-02  undamped 62.10 K  damp 1.00  21s  T0 1987 T(τ=1) 3765  k0 40 kc 55  g_rad/g 0.00
+it  3 max|dT|   29.26 K at k=2  flux err 1.57e-02 (all 2.0e-02)  RE err 3.20e-02  undamped 31.02 K  damp 1.00  21s  T0 1961 T(τ=1) 3764  k0 40 kc 55  g_rad/g 0.00
+it  4 max|dT|   16.21 K at k=3  flux err 1.96e-02 (all 2.0e-02)  RE err 1.99e-02  undamped 16.49 K  damp 1.00  20s  T0 1946 T(τ=1) 3763  k0 40 kc 55  g_rad/g 0.01
+it  5 max|dT|    8.92 K at k=3  flux err 1.19e-03 (all 5.3e-03)  RE err 1.11e-02  undamped 8.97 K  damp 1.00  19s  T0 1938 T(τ=1) 3763  k0 40 kc 55  g_rad/g 0.01
+it  6 max|dT|    4.42 K at k=3  flux err 4.80e-04 (all 3.3e-03)  RE err 5.66e-03  undamped 4.42 K  damp 1.00  18s  T0 1934 T(τ=1) 3762  k0 40 kc 55  g_rad/g 0.01
+it  7 max|dT|    2.02 K at k=1  flux err 1.99e-04 (all 2.4e-03)  RE err 2.93e-03  undamped 2.02 K  damp 1.00  17s  T0 1932 T(τ=1) 3762  k0 40 kc 55  g_rad/g 0.01
+it  8 max|dT|    0.94 K at k=1  flux err 9.30e-05 (all 2.0e-03)  RE err 1.64e-03  undamped 0.94 K  damp 1.00  16s  T0 1931 T(τ=1) 3762  k0 40 kc 55  g_rad/g 0.01
+it  9 max|dT|    0.42 K at k=1  flux err 8.74e-05 (all 1.9e-03)  RE err 1.02e-03  undamped 0.42 K  damp 1.00  16s  T0 1930 T(τ=1) 3762  k0 40 kc 55  g_rad/g 0.01
+wrote /home/x51j468/giantlayers-paper-runs/validation/s3300_g+0.0_m1.0_t02_x3_z-1.50_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged

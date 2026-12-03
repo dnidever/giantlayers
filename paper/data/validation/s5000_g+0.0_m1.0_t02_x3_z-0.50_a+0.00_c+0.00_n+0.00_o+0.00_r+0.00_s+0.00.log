@@ -1,0 +1,14 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT|  298.58 K at k=75  flux err 7.38e-01 (all 7.4e-01)  RE err 9.91e-04  undamped 289.02 K  damp 1.00  28s  T0 2805 T(τ=1) 5435  k0 40 kc 51  g_rad/g 0.86
+it  1 max|dT|   56.08 K at k=57  flux err 2.02e-01 (all 2.0e-01)  RE err 6.41e-04  undamped 94.72 K  damp 1.00  24s  T0 2836 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.59
+it  2 max|dT|   15.95 K at k=60  flux err 2.73e-01 (all 2.7e-01)  RE err 1.61e-04  undamped 15.79 K  damp 1.00  21s  T0 2837 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.62
+it  3 max|dT|    6.25 K at k=54  flux err 1.49e-01 (all 1.5e-01)  RE err 2.58e-05  undamped 9.44 K  damp 1.00  21s  T0 2836 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.60
+it  4 max|dT|    3.36 K at k=51  flux err 1.01e-01 (all 1.0e-01)  RE err 3.88e-05  undamped 7.32 K  damp 1.00  21s  T0 2835 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.60
+it  5 max|dT|    3.01 K at k=51  flux err 6.59e-02 (all 6.6e-02)  RE err 1.97e-05  undamped 4.32 K  damp 1.00  19s  T0 2835 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.59
+it  6 max|dT|    1.54 K at k=51  flux err 3.42e-02 (all 3.4e-02)  RE err 3.05e-06  undamped 2.06 K  damp 1.00  18s  T0 2835 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.59
+it  7 max|dT|    0.59 K at k=51  flux err 1.47e-02 (all 1.5e-02)  RE err 6.59e-07  undamped 0.88 K  damp 1.00  18s  T0 2835 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.58
+it  8 max|dT|    0.28 K at k=51  flux err 6.19e-03 (all 6.2e-03)  RE err 4.35e-07  undamped 0.40 K  damp 1.00  18s  T0 2835 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.58
+it  9 max|dT|    0.10 K at k=51  flux err 2.64e-03 (all 2.8e-03)  RE err 1.52e-07  undamped 0.16 K  damp 1.00  17s  T0 2835 T(τ=1) 5433  k0 40 kc 50  g_rad/g 0.58
+wrote /home/x51j468/giantlayers-paper-runs/validation/s5000_g+0.0_m1.0_t02_x3_z-0.50_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged
