@@ -4,6 +4,8 @@
 
 \usepackage{amsmath}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,arrows.meta}
 
 \newcommand{\gl}{\textsc{GiantLayers}}
 \newcommand{\marcs}{\textsc{marcs}}
@@ -85,8 +87,26 @@ Correction & Newton step on radiative equilibrium ($\tr\lesssim1$) and flux cons
 
 \begin{figure}[t]
 \centering
-\IfFileExists{figures/solver-flow.pdf}{\includegraphics[width=\columnwidth]{figures/solver-flow.pdf}}{\fbox{\parbox{0.9\columnwidth}{\centering\vspace{2cm}Flowchart in preparation\vspace{2cm}}}}
-\caption{Flow of a \gl\ model calculation. \todo{Redraw from docs/assets/solver-flow.svg with the OS-solver steps: start structure, hydrostatics, opacities and transfer, convection, Newton correction with limiters, deep integration, convergence test, export.}}
+\begin{tikzpicture}[node distance=0.32cm and 0.3cm, font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, text width=3.6cm, inner sep=3pt, fill=gray!6},
+  io/.style={draw, align=center, text width=3.6cm, inner sep=3pt, fill=blue!6},
+  dec/.style={draw, diamond, aspect=2.6, align=center, inner sep=1pt, fill=orange!8},
+  arr/.style={-{Stealth[length=4pt]}, thick}]
+\node[io] (in) {$\teff$, $\logg$, $M$, abundances, line tables ($\xi$)};
+\node[box, below=of in] (start) {Starting $T(\tr)$: template, interpolated grid start, or supplied model};
+\node[box, below=of start] (hse) {Hydrostatic equilibrium: $\Pg(\tr)$, $r(\tr)$ with $g(r)$ and $g_{\rm rad}$};
+\node[box, below=of hse] (op) {Chemical equilibrium and opacities at 101{,}505 wavelengths};
+\node[box, below=of op] (rt) {Transfer: Feautrier rays + moment equation; $J_\lambda$, $H_\lambda$, $g_{\rm rad}$, $P_{\rm rad}$};
+\node[box, below=of rt] (cv) {Mixing-length convective flux and its derivatives};
+\node[box, below=of cv] (nw) {Newton $\Delta T$: radiative equilibrium above $k_0$, flux constancy below; step limiters};
+\node[box, below=of nw] (deep) {Inward $T$--$\Pg$ integration of the convection zone};
+\node[dec, below=of deep] (conv) {Converged?};
+\node[io, below=of conv] (out) {Resample to \marcs\ grid; write \marcs, \atlas9 or \atlas12 file};
+\foreach \a/\b in {in/start, start/hse, hse/op, op/rt, rt/cv, cv/nw, nw/deep, deep/conv} \draw[arr] (\a) -- (\b);
+\draw[arr] (conv) -- node[right] {yes} (out);
+\draw[arr] (conv.east) -- ++(0.55,0) node[above, pos=0.5] {no} |- (hse.east);
+\end{tikzpicture}
+\caption{Flow of a \gl\ model calculation. Each pass through the loop is one iteration; a model typically converges in 5--10 iterations. If a model fails, the calculation restarts from a converged model at higher gravity (Section~\ref{sec:init}).}
 \label{fig:flow}
 \end{figure}
 
