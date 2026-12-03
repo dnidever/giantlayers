@@ -1,0 +1,14 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT| 1500.99 K at k=75  flux err 1.07e+02 (all 1.1e+02)  RE err 4.08e-02  undamped 3210.47 K  damp 0.30  30s  T0 3697 T(τ=1) 6015  k0 40 kc 47  g_rad/g 0.15
+it  1 max|dT|  124.71 K at k=1  flux err 8.08e-02 (all 8.1e-02)  RE err 2.77e-02  undamped 705.55 K  damp 0.30  24s  T0 3822 T(τ=1) 5990  k0 40 kc 48  g_rad/g 0.02
+it  2 max|dT|  122.69 K at k=0  flux err 6.53e-02 (all 6.5e-02)  RE err 1.77e-02  undamped 313.05 K  damp 0.61  24s  T0 3945 T(τ=1) 5952  k0 40 kc 48  g_rad/g 0.02
+it  3 max|dT|   69.62 K at k=0  flux err 1.43e+00 (all 1.4e+00)  RE err 7.80e-03  undamped 80.22 K  damp 1.00  24s  T0 4014 T(τ=1) 5919  k0 40 kc 48  g_rad/g 0.02
+it  4 max|dT|   44.13 K at k=71  flux err 2.14e+00 (all 2.1e+00)  RE err 8.82e-04  undamped 44.55 K  damp 1.00  21s  T0 4008 T(τ=1) 5914  k0 40 kc 48  g_rad/g 0.02
+it  5 max|dT|   21.65 K at k=56  flux err 8.04e-01 (all 8.0e-01)  RE err 4.70e-04  undamped 23.01 K  damp 1.00  21s  T0 4004 T(τ=1) 5914  k0 40 kc 48  g_rad/g 0.02
+it  6 max|dT|    6.89 K at k=44  flux err 2.12e-01 (all 2.1e-01)  RE err 1.50e-04  undamped 10.99 K  damp 1.00  20s  T0 4004 T(τ=1) 5915  k0 40 kc 48  g_rad/g 0.02
+it  7 max|dT|    2.66 K at k=45  flux err 9.59e-02 (all 9.6e-02)  RE err 4.70e-05  undamped 3.55 K  damp 1.00  19s  T0 4004 T(τ=1) 5915  k0 40 kc 48  g_rad/g 0.02
+it  8 max|dT|    2.04 K at k=45  flux err 3.57e-02 (all 3.6e-02)  RE err 1.62e-05  undamped 2.04 K  damp 1.00  18s  T0 4004 T(τ=1) 5915  k0 40 kc 48  g_rad/g 0.02
+it  9 max|dT|    0.38 K at k=45  flux err 3.12e-03 (all 3.1e-03)  RE err 2.29e-06  undamped 0.38 K  damp 1.00  17s  T0 4004 T(τ=1) 5915  k0 40 kc 48  g_rad/g 0.02
+wrote /home/x51j468/giantlayers-paper-runs/validation/s5500_g+2.0_m1.0_t02_x3_z-2.50_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged

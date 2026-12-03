@@ -1,0 +1,15 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT|  303.70 K at k=75  flux err 7.89e-01 (all 7.9e-01)  RE err 6.98e-02  undamped 287.53 K  damp 0.46  24s  T0 1458 T(τ=1) 3255  k0 40 kc 46  g_rad/g 0.01
+it  1 max|dT|   48.48 K at k=2  flux err 4.11e-02 (all 8.8e-02)  RE err 5.83e-02  undamped 113.87 K  damp 0.66  17s  T0 1414 T(τ=1) 3241  k0 40 kc 67  g_rad/g 0.02
+it  2 max|dT|   45.14 K at k=1  flux err 2.78e-02 (all 6.0e-02)  RE err 4.60e-02  undamped 68.06 K  damp 1.00  17s  T0 1371 T(τ=1) 3228  k0 40 kc 67  g_rad/g 0.02
+it  3 max|dT|   29.15 K at k=0  flux err 7.96e-03 (all 3.6e-02)  RE err 2.85e-02  undamped 33.57 K  damp 1.00  17s  T0 1342 T(τ=1) 3219  k0 40 kc 67  g_rad/g 0.02
+it  4 max|dT|    8.95 K at k=0  flux err 1.25e-02 (all 2.3e-02)  RE err 8.39e-03  undamped 9.06 K  damp 1.00  17s  T0 1333 T(τ=1) 3214  k0 40 kc 67  g_rad/g 0.02
+it  5 max|dT|    4.85 K at k=29  flux err 5.57e-03 (all 1.6e-02)  RE err 1.68e-03  undamped 4.86 K  damp 1.00  17s  T0 1331 T(τ=1) 3212  k0 40 kc 67  g_rad/g 0.02
+it  6 max|dT|    2.83 K at k=29  flux err 3.27e-03 (all 1.2e-02)  RE err 1.37e-03  undamped 2.83 K  damp 1.00  17s  T0 1329 T(τ=1) 3210  k0 40 kc 67  g_rad/g 0.02
+it  7 max|dT|    1.65 K at k=29  flux err 6.71e-04 (all 1.0e-02)  RE err 1.16e-03  undamped 1.65 K  damp 1.00  16s  T0 1328 T(τ=1) 3209  k0 40 kc 67  g_rad/g 0.02
+it  8 max|dT|    0.95 K at k=29  flux err 3.74e-04 (all 8.7e-03)  RE err 1.04e-03  undamped 0.95 K  damp 1.00  15s  T0 1328 T(τ=1) 3209  k0 40 kc 67  g_rad/g 0.02
+it  9 max|dT|    0.55 K at k=29  flux err 2.20e-04 (all 7.9e-03)  RE err 9.78e-04  undamped 0.55 K  damp 1.00  15s  T0 1327 T(τ=1) 3208  k0 40 kc 67  g_rad/g 0.02
+it 10 max|dT|    0.33 K at k=29  flux err 1.35e-04 (all 7.5e-03)  RE err 9.43e-04  undamped 0.33 K  damp 1.00  14s  T0 1327 T(τ=1) 3208  k0 40 kc 67  g_rad/g 0.02
+wrote /home/x51j468/giantlayers-paper-runs/validation/s2800_g+0.0_m1.0_t02_x3_z+0.00_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged

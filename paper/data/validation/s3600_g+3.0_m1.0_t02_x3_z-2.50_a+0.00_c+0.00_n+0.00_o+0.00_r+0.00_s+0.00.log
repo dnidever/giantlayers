@@ -1,0 +1,27 @@
+/home/x51j468/giantlayers-paper/src/giantlayers/atmos/transfer.py:310: NumbaWarning: [1mCannot cache compiled function "linearize" as it uses dynamic globals (such as ctypes pointers and large global arrays)[0m
+  @njit(cache=True, parallel=True)
+it  0 max|dT| 2331.74 K at k=75  flux err 4.06e+03 (all 4.1e+03)  RE err 5.65e-02  undamped 2180.75 K  damp 0.34  30s  T0 2433 T(τ=1) 4023  k0 28 kc 46  g_rad/g 0.00
+it  1 max|dT|  183.76 K at k=75  flux err 9.40e+01 (all 9.4e+01)  RE err 6.05e-02  undamped 593.85 K  damp 0.40  19s  T0 2372 T(τ=1) 3944  k0 25 kc 46  g_rad/g 0.00
+it  2 max|dT|  185.12 K at k=75  flux err 7.58e+01 (all 7.6e+01)  RE err 5.48e-02  undamped 458.27 K  damp 0.50  19s  T0 2319 T(τ=1) 3875  k0 23 kc 46  g_rad/g 0.00
+it  3 max|dT|  189.62 K at k=75  flux err 6.07e+01 (all 6.1e+01)  RE err 3.99e-02  undamped 368.75 K  damp 0.60  19s  T0 2275 T(τ=1) 3807  k0 22 kc 46  g_rad/g 0.00
+it  4 max|dT|  173.12 K at k=75  flux err 5.14e+01 (all 5.1e+01)  RE err 2.33e-02  undamped 256.20 K  damp 0.84  19s  T0 2243 T(τ=1) 3754  k0 19 kc 46  g_rad/g 0.00
+it  5 max|dT|  120.60 K at k=75  flux err 4.07e+01 (all 4.1e+01)  RE err 4.85e-03  undamped 132.01 K  damp 1.00  18s  T0 2241 T(τ=1) 3749  k0 17 kc 46  g_rad/g 0.00
+it  6 max|dT|   53.99 K at k=15  flux err 1.80e+01 (all 1.8e+01)  RE err 1.85e-03  undamped 91.11 K  damp 1.00  19s  T0 2247 T(τ=1) 3752  k0 15 kc 46  g_rad/g 0.00
+it  7 max|dT|   47.01 K at k=38  flux err 3.43e+00 (all 3.4e+00)  RE err 6.91e-03  undamped 80.25 K  damp 1.00  18s  T0 2263 T(τ=1) 3789  k0 14 kc 46  g_rad/g 0.00
+it  8 max|dT|  115.56 K at k=75  flux err 7.56e+00 (all 7.6e+00)  RE err 5.36e-03  undamped 621.59 K  damp 0.32  17s  T0 2265 T(τ=1) 3854  k0 14 kc 46  g_rad/g 0.00
+it  9 max|dT|   43.16 K at k=74  flux err 2.77e+01 (all 2.8e+01)  RE err 4.22e-03  undamped 97.01 K  damp 1.00  17s  T0 2261 T(τ=1) 3820  k0 14 kc 46  g_rad/g 0.00
+it 10 max|dT|   49.93 K at k=75  flux err 2.15e+01 (all 2.1e+01)  RE err 2.66e-03  undamped 73.69 K  damp 1.00  17s  T0 2260 T(τ=1) 3786  k0 14 kc 46  g_rad/g 0.00
+it 11 max|dT|   36.47 K at k=75  flux err 9.36e+00 (all 9.4e+00)  RE err 2.30e-03  undamped 52.03 K  damp 1.00  16s  T0 2262 T(τ=1) 3771  k0 14 kc 46  g_rad/g 0.00
+it 12 max|dT|   39.38 K at k=11  flux err 3.27e+00 (all 3.3e+00)  RE err 3.75e-03  undamped 50.97 K  damp 1.00  17s  T0 2269 T(τ=1) 3773  k0 11 kc 46  g_rad/g 0.00
+it 13 max|dT|   29.19 K at k=10  flux err 1.29e+00 (all 1.3e+00)  RE err 6.31e-03  undamped 30.16 K  damp 1.00  17s  T0 2280 T(τ=1) 3780  k0 10 kc 46  g_rad/g 0.00
+it 14 max|dT|   20.11 K at k=9  flux err 7.37e-01 (all 7.4e-01)  RE err 3.38e-03  undamped 20.43 K  damp 1.00  16s  T0 2287 T(τ=1) 3788  k0 10 kc 46  g_rad/g 0.00
+it 15 max|dT|   14.83 K at k=8  flux err 4.20e-01 (all 4.2e-01)  RE err 3.55e-03  undamped 14.96 K  damp 1.00  15s  T0 2291 T(τ=1) 3790  k0 10 kc 46  g_rad/g 0.00
+it 16 max|dT|    7.72 K at k=8  flux err 1.41e-01 (all 1.4e-01)  RE err 5.25e-03  undamped 7.74 K  damp 1.00  16s  T0 2295 T(τ=1) 3793  k0 10 kc 46  g_rad/g 0.00
+it 17 max|dT|    3.57 K at k=8  flux err 7.69e-02 (all 7.7e-02)  RE err 5.86e-03  undamped 3.57 K  damp 1.00  16s  T0 2297 T(τ=1) 3795  k0 10 kc 46  g_rad/g 0.00
+it 18 max|dT|    1.88 K at k=75  flux err 5.36e-02 (all 5.4e-02)  RE err 6.10e-03  undamped 1.73 K  damp 1.00  15s  T0 2298 T(τ=1) 3796  k0 10 kc 46  g_rad/g 0.00
+it 19 max|dT|    1.01 K at k=75  flux err 2.87e-02 (all 2.9e-02)  RE err 6.20e-03  undamped 0.87 K  damp 1.00  15s  T0 2298 T(τ=1) 3797  k0 10 kc 46  g_rad/g 0.00
+it 20 max|dT|    0.52 K at k=75  flux err 1.56e-02 (all 1.6e-02)  RE err 6.24e-03  undamped 0.44 K  damp 1.00  14s  T0 2299 T(τ=1) 3797  k0 10 kc 46  g_rad/g 0.00
+it 21 max|dT|    0.26 K at k=75  flux err 8.07e-03 (all 8.1e-03)  RE err 6.26e-03  undamped 0.22 K  damp 1.00  14s  T0 2299 T(τ=1) 3797  k0 10 kc 46  g_rad/g 0.00
+it 22 max|dT|    0.13 K at k=75  flux err 4.06e-03 (all 4.1e-03)  RE err 6.27e-03  undamped 0.11 K  damp 1.00  13s  T0 2299 T(τ=1) 3797  k0 10 kc 46  g_rad/g 0.00
+wrote /home/x51j468/giantlayers-paper-runs/validation/s3600_g+3.0_m1.0_t02_x3_z-2.50_a+0.00_c+0.00_n+0.00_o+0.00_r+0.00_s+0.00.mod
+converged
