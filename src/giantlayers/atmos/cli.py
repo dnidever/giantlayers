@@ -243,6 +243,26 @@ def compute_model(args):
                         "not converged after log g continuation (first attempt skipped)")
         elif skipped:
             failed = RuntimeError("log g continuation did not converge (first attempt skipped)")
+    if ((failed is not None or not atm.converged) and spherical
+            and getattr(args, "plane_parallel_fallback", False)):
+        # Metal- and carbon-rich models at log g <~ -0.3 can have a static
+        # plane-parallel solution while the spherical iteration does not
+        # settle (the outer layers extend and lose support).
+        import copy
+        print(f"spherical model failed ({failed or 'not converged'}); "
+              "computing it plane-parallel (--plane-parallel-fallback)", flush=True)
+        sub = copy.copy(args)
+        sub.mass = 0.0
+        sub.plane_parallel_fallback = False
+        sub.output = None
+        try:
+            pp = compute_model(sub)
+            if pp is not None and pp.converged:
+                atm, failed = pp, None
+                print("plane-parallel fallback converged; the model is written as plane-parallel",
+                      flush=True)
+        except RuntimeError as err:
+            print(f"plane-parallel fallback failed too: {err}", flush=True)
     if failed is not None:
         raise failed
     if args.output is None:
@@ -343,6 +363,9 @@ def main(argv=None):
                    "|d ln kappa_P / d ln T| (default 0.3; 0 = off)")
     m.add_argument("--kappa-limit-min-tau", type=float, default=1e-4,
                    help="apply --kappa-limit only at Rosseland tau >= this (default 1e-4)")
+    m.add_argument("--plane-parallel-fallback", action="store_true",
+                   help="if the spherical model fails, compute it plane-parallel instead (the output "
+                   "is then labelled plane-parallel, mass 0)")
     m.add_argument("--grad-dilution", action="store_true",
                    help="spherical hydrostatics hold g_rad/g fixed (g_rad scaled as 1/r^2) while the "
                    "radii move between transfer solutions")
