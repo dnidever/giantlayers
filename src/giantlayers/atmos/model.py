@@ -58,11 +58,11 @@ class Settings:
     # opacity changes steeply with T (C3 dissociation near 2000 K in
     # carbon-rich gas).
     kappa_limit: float = 0.3
-    kappa_limit_min_tau: float = 0.0  # the limiter acts only at Rosseland τ >= this
+    kappa_limit_min_tau: float = 1e-4  # the limiter acts only at Rosseland τ >= this
     # RE Jacobian safeguard: where the opacity term Σ w (∂κ/∂T)(J − B) of
     # ∂RE_k/∂T_k cancels or flips the Planck term, drop it for that row
     # (a Λ-iteration-like step with the opacity held fixed).
-    re_safeguard: bool = False
+    re_safeguard: bool = True
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
