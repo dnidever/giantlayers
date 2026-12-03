@@ -1,6 +1,6 @@
 %% GiantLayers: opacity-sampling model atmospheres for cool giants
-%% Revision of the first draft; AASTeX 6.3.1, two-column preprint.
-\documentclass[twocolumn,linenumbers]{aastex631}
+%% Revision of the first draft; AASTeX 6.3.2, two-column preprint.
+\documentclass[twocolumn]{aastex632}  % add linenumbers at submission (it clashes with p{} table columns)
 
 \usepackage{amsmath}
 \usepackage{xcolor}
@@ -60,10 +60,14 @@ This paper describes the method and its validation. Section~\ref{sec:physics} de
 
 \gl\ computes static, one-dimensional atmospheres in hydrostatic equilibrium and LTE, in which the total (radiative plus convective) energy flux is conserved. Its inputs are $\teff$, $\logg$, the stellar mass $M$ (or a plane-parallel flag), the elemental abundances, and the microturbulent velocity $\xi$ for which the line tables were built. Table~\ref{tab:physics} summarizes the ingredients, and Figure~\ref{fig:flow} shows the flow of one iteration.
 
-\begin{deluxetable*}{lp{0.72\textwidth}}
-\tablecaption{Physical ingredients of \gl\ (paper-v0.1)\label{tab:physics}}
-\tablehead{\colhead{Component} & \colhead{Treatment}}
-\startdata
+\begin{table*}[t]
+\centering
+\caption{Physical ingredients of \gl\ (paper-v0.1)}
+\label{tab:physics}
+\begin{tabular}{lp{0.75\textwidth}}
+\hline\hline
+Component & Treatment \\
+\hline
 Geometry & Spherical, $g(r)=GM/r^2$, $r(\tr{=}1)=(GM/g)^{1/2}$; or plane-parallel \\
 Depth grid & $\ltr$ from $-5$ to $+2$; the 56-point \marcs\ grid above $\ltr=0.5$, 0.05\,dex steps below \\
 Chemistry & Ideal-gas LTE equilibrium of neutral and singly ionized atoms of 92 elements, H$^-$ and 29 molecules \citep{BarklemCollet2016,McBride2002} \\
@@ -75,8 +79,9 @@ Transfer & Feautrier formal solution on tangent and core rays; moment equation w
 Hydrostatics & $d\Pg/d\tr=(g-g_{\mathrm{rad}})/\kR$ with $g_{\mathrm{rad}}$ from the flux-weighted extinction \\
 Convection & Mixing length after \citet{Henyey1965}, $\alpha=1.5$, $\nu=8$, $y=0.076$ as in \marcs \\
 Correction & Newton step on radiative equilibrium ($\tr\lesssim1$) and flux constancy, inward T--P integration of the convection zone \\
-\enddata
-\end{deluxetable*}
+\hline
+\end{tabular}
+\end{table*}
 
 \begin{figure}[t]
 \centering
@@ -95,7 +100,7 @@ The independent variable is the Rosseland optical depth of the total extinction,
 \end{equation}
 and the local gravity is $g(r)=GM/r^2$. The plane-parallel limit, selected with $M=0$, uses a constant gravity and a geometric depth $z$ in place of $r$.
 
-Models are computed on a fixed grid in $\ltr$ from $-5$ to $+2$. Above $\ltr=0.5$ the grid is the standard 56-point \marcs\ grid (steps of 0.2\,dex above $\ltr=-3$ and 0.1\,dex below). Below $\ltr=0.5$ it uses 0.05\,dex steps, for 71 layers in all. The finer deep mesh resolves the steep and inefficient top of the convection zone near $\ltr\approx1$ in the coolest giants. On the plain \marcs\ grid the result depends on the discretization of the temperature gradient there, and a 3500\,K, $\logg=1$ model comes out up to \pending{380\,K} hotter than \marcs\ at $\ltr=1.2$ (Section~\ref{sec:resolution}). The final structure is resampled onto the 56-point grid for output in \marcs\ format.
+Models are computed on a fixed grid in $\ltr$ from $-5$ to $+2$. Above $\ltr=0.5$ the grid is the standard 56-point \marcs\ grid (steps of 0.2\,dex above $\ltr=-3$ and 0.1\,dex below). Below $\ltr=0.5$ it uses 0.05\,dex steps, for 71 layers in all. The finer deep mesh resolves the steep and inefficient top of the convection zone near $\ltr\approx1$ in the coolest giants. On the plain \marcs\ grid the result depends on the discretization of the temperature gradient there, and a 3500\,K, $\logg=1$ model comes out up to \pending{380\,K} hotter than \marcs\ at $\ltr=1.2$ (Section~\ref{sec:sampling}). The final structure is resampled onto the 56-point grid for output in \marcs\ format.
 
 \subsection{Chemical equilibrium}
 \label{sec:chemistry}
@@ -245,10 +250,10 @@ One iteration at full resolution takes about \pending{30\,s} on four cores, domi
 
 The continuous opacity agrees with that of Turbospectrum's \texttt{babsma} to about \pending{1\%} through the photosphere of a solar-metallicity giant. \todo{Figure: GL/babsma continuum ratio vs wavelength at several depths for 3500/1.0 and 4500/2.0.}
 
-\subsection{Sampling convergence}
+\subsection{Wavelength and depth resolution}
 \label{sec:sampling}
 
-The Rosseland mean is converged with respect to the sampling to better than \pending{1\%}, and the wing cut and the sparse-table floor change the opacity by less than 0.1\%. \todo{Figure/table: kappa_R, T(tau) and flux vs sampling stride 1, 2, 4 for the four reference models.}
+The Rosseland mean is converged with respect to the sampling to better than \pending{1\%}, and the wing cut and the sparse-table floor change the opacity by less than 0.1\%. \todo{Figure/table: Rosseland mean, T(tau) and flux vs sampling stride 1, 2, 4, and vs deep depth step 0.05 and 0.025 dex, for the four reference models; the 380 K coarse-grid case.}
 
 \subsection{Line data}
 \label{sec:linelists}
@@ -344,6 +349,6 @@ A converged \gl\ model is a numerical solution of the stated equations for the s
 The version of \gl\ described here is tagged \texttt{paper-v0.1} in \url{https://github.com/dnidever/giantlayers}. \todo{Zenodo DOI for the code release, line tables, the validation models and the grid models.}
 
 \bibliography{references}{}
-\bibliographystyle{aasjournal}
+\bibliographystyle{aasjournals}
 
 \end{document}
