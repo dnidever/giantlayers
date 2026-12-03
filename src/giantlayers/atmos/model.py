@@ -58,6 +58,11 @@ class Settings:
     # opacity changes steeply with T (C3 dissociation near 2000 K in
     # carbon-rich gas).
     kappa_limit: float = 0.3
+    kappa_limit_min_tau: float = 0.0  # the limiter acts only at Rosseland τ >= this
+    # RE Jacobian safeguard: where the opacity term Σ w (∂κ/∂T)(J − B) of
+    # ∂RE_k/∂T_k cancels or flips the Planck term, drop it for that row
+    # (a Λ-iteration-like step with the opacity held fixed).
+    re_safeguard: bool = False
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
@@ -280,7 +285,9 @@ class Atmosphere:
         self.grad = 4 * math.pi / C_LIGHT * np.sum(w * ext * Hlay, axis=1)
         self.prad = 4 * math.pi / C_LIGHT * np.sum(w * sol["f"] * sol["J"], axis=1)
         i5 = int(np.argmin(np.abs(lam - 5001.4)))   # 5000 Å air
+        re_dk = np.sum(w * dkappa * (sol["J"] - B), axis=1)
         self.rt = dict(res=res, kr=kr_full, rho=rho, RE=RE, dRE=dRE, F=F, dF=dF, chi5000=chi[:, i5],
+                       re_dk=re_dk,
                        norm=np.sum(w * absn * B, axis=1), sol=sol,
                        Hsurf=float(np.sum(w * sol["H_surface"])))
         return self.rt
@@ -369,8 +376,15 @@ class Atmosphere:
         self._k0_prev = k0
         A = np.zeros((n, n))
         b = np.zeros(n)
+        self._re_guarded = []
         for k in range(k0):
-            A[k] = rt["dRE"][k] / rt["norm"][k]
+            row = rt["dRE"][k].copy()
+            if self.s.re_safeguard:
+                d0 = row[k] - rt["re_dk"][k]
+                if row[k] * d0 <= 0 or abs(row[k]) < 0.5 * abs(d0):
+                    row[k] = d0
+                    self._re_guarded.append(k)
+            A[k] = row / rt["norm"][k]
             b[k] = -rt["RE"][k] / rt["norm"][k]
         if self.s.re_convective and k0 > 0:
             # Energy balance with convection: Σ w κ (J − B) = (1/ρ) dH_conv/dr,
@@ -467,6 +481,7 @@ class Atmosphere:
             # layers do not shrink the whole step
             klim = np.minimum(lim, self.s.kappa_limit * self.T
                               / np.maximum(np.abs(self._dlnkap_dlnT), 1e-30))
+            klim = np.where(self.tau >= self.s.kappa_limit_min_tau, klim, lim)
             dT = klim * np.tanh(dT / klim)
         self.last = dict(ferr=ferr, fconv=fconv, k0=k0, re=rt["RE"] / rt["norm"], dT=dT,
                          scale=scale, tau_if=tau_if)
