@@ -68,6 +68,7 @@ class Settings:
     # 1/r² like gravity; holding g_rad fixed while g drops as layers move
     # out drives a runaway extension of the outer layers.
     grad_dilution: bool = False
+    radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
@@ -210,11 +211,13 @@ class Atmosphere:
             return np.full(len(self.T), self.gravity)
         return self.gravity * (self.radius_ref / self.radius)**2
 
-    def _update_radius(self, kappa, rho, relax=0.3):
+    def _update_radius(self, kappa, rho, relax=None):
         """r(τ) from dr = −dτ/(κρ), anchored at r(τ_R = 1) = R (or z(τ=1) = 0).
 
         In spherical models the new depth scale is mixed with the old one
         (factor relax) to keep the P–r coupling from oscillating."""
+        if relax is None:
+            relax = self.s.radius_relax
         tau = self.tau
         inv = 1.0 / (kappa * rho)
         dz = np.concatenate([[0.0], np.cumsum(0.5 * (inv[1:] + inv[:-1]) * np.diff(tau))])

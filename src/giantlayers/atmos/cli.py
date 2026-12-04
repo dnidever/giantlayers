@@ -167,6 +167,7 @@ def compute_model(args):
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
                  grad_dilution=getattr(args, "grad_dilution", False),
+                 radius_relax=getattr(args, "radius_relax", 0.3),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
     start_grid = _start_grid_path(getattr(args, "start_grid", None))
@@ -223,6 +224,7 @@ def compute_model(args):
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
                  grad_dilution=getattr(args, "grad_dilution", False),
+                 radius_relax=getattr(args, "radius_relax", 0.3),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
             retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
@@ -368,6 +370,8 @@ def main(argv=None):
                    action="store_false",
                    help="by default a spherical model at log g <= 0 whose depth scale collapses is "
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+    m.add_argument("--radius-relax", type=float, default=0.3,
+                   help="under-relaxation factor of the spherical depth-scale updates (default 0.3)")
     m.add_argument("--grad-dilution", action="store_true",
                    help="spherical hydrostatics hold g_rad/g fixed (g_rad scaled as 1/r^2) while the "
                    "radii move between transfer solutions")
