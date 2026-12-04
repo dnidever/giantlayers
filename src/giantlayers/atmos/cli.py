@@ -259,8 +259,32 @@ def compute_model(args):
                         "not converged after log g continuation (first attempt skipped)")
         elif skipped:
             failed = RuntimeError("log g continuation did not converge (first attempt skipped)")
-    if (failed is not None and spherical and args.logg <= 0.0
-            and "depth scale collapsed" in str(failed)
+    relax2 = getattr(args, "collapse_relax", 0.1)
+    collapsed = failed is not None and "depth scale collapsed" in str(failed)
+    if (collapsed and spherical
+            and relax2 > 0 and relax2 < getattr(args, "radius_relax", 0.3)):
+        # Depth-scale collapses are mostly the r(τ) update overshooting in
+        # extended models; retry with stronger under-relaxation (kept off
+        # for normal models, where it slows convergence).
+        import copy
+        import gc
+        print(f"spherical model failed ({failed}); retrying with --radius-relax {relax2}", flush=True)
+        sub = copy.copy(args)
+        sub.radius_relax = relax2
+        sub.collapse_relax = 0.0
+        sub.plane_parallel_fallback = False
+        sub.output = None
+        atm = None
+        gc.collect()
+        try:
+            sph = compute_model(sub)
+            if sph is not None and sph.converged:
+                atm, failed = sph, None
+                print(f"converged spherical with --radius-relax {relax2}", flush=True)
+        except RuntimeError as err:
+            failed = err
+            print(f"retry with --radius-relax {relax2} failed: {err}", flush=True)
+    if (failed is not None and collapsed and spherical and args.logg <= 0.0
             and getattr(args, "plane_parallel_fallback", True)):
         # Metal- and carbon-rich models at log g <~ -0.3 can have a static
         # plane-parallel solution while the spherical iteration does not
@@ -387,6 +411,9 @@ def main(argv=None):
                    action="store_false",
                    help="by default a spherical model at log g <= 0 whose depth scale collapses is "
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+    m.add_argument("--collapse-relax", type=float, default=0.1,
+                   help="if a spherical model's depth scale collapses, retry it with this "
+                   "--radius-relax before any plane-parallel fallback (0 = off; default 0.1)")
     m.add_argument("--radius-relax", type=float, default=0.3,
                    help="under-relaxation factor of the spherical depth-scale updates (default 0.3)")
     m.add_argument("--grad-dilution", action="store_true",
