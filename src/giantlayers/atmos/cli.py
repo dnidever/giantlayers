@@ -243,8 +243,9 @@ def compute_model(args):
                         "not converged after log g continuation (first attempt skipped)")
         elif skipped:
             failed = RuntimeError("log g continuation did not converge (first attempt skipped)")
-    if ((failed is not None or not atm.converged) and spherical
-            and getattr(args, "plane_parallel_fallback", False)):
+    if (failed is not None and spherical and args.logg <= 0.0
+            and "depth scale collapsed" in str(failed)
+            and getattr(args, "plane_parallel_fallback", True)):
         # Metal- and carbon-rich models at log g <~ -0.3 can have a static
         # plane-parallel solution while the spherical iteration does not
         # settle (the outer layers extend and lose support).
@@ -363,9 +364,10 @@ def main(argv=None):
                    "|d ln kappa_P / d ln T| (default 0.3; 0 = off)")
     m.add_argument("--kappa-limit-min-tau", type=float, default=1e-4,
                    help="apply --kappa-limit only at Rosseland tau >= this (default 1e-4)")
-    m.add_argument("--plane-parallel-fallback", action="store_true",
-                   help="if the spherical model fails, compute it plane-parallel instead (the output "
-                   "is then labelled plane-parallel, mass 0)")
+    m.add_argument("--no-plane-parallel-fallback", dest="plane_parallel_fallback",
+                   action="store_false",
+                   help="by default a spherical model at log g <= 0 whose depth scale collapses is "
+                   "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
     m.add_argument("--grad-dilution", action="store_true",
                    help="spherical hydrostatics hold g_rad/g fixed (g_rad scaled as 1/r^2) while the "
                    "radii move between transfer solutions")
