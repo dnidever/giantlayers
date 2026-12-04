@@ -164,6 +164,9 @@ def compute_model(args):
     key = (str(args.tables), tuple(sorted(ab.items())), scales)
     if _OPACITY_CACHE.get("key") == key:
         op = _OPACITY_CACHE["op"]
+        # start the chemistry from scratch, as a fresh load would, so a
+        # reused table set gives the same iteration path
+        op.__dict__.pop("_gas_cache", None)
     else:
         _OPACITY_CACHE.pop("op", None)
         op = Opacity(args.tables, ab, chem)
