@@ -185,6 +185,7 @@ def compute_model(args):
                  re_safeguard=getattr(args, "re_safeguard", True),
                  grad_dilution=getattr(args, "grad_dilution", False),
                  radius_relax=getattr(args, "radius_relax", 0.3),
+                 top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
     start_grid = _start_grid_path(getattr(args, "start_grid", None))
@@ -242,6 +243,7 @@ def compute_model(args):
                  re_safeguard=getattr(args, "re_safeguard", True),
                  grad_dilution=getattr(args, "grad_dilution", False),
                  radius_relax=getattr(args, "radius_relax", 0.3),
+                 top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
             retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
@@ -318,7 +320,10 @@ def compute_model(args):
         atm.resample(_default_grid())
     write_marcs(atm, args.output, metallicity=args.metallicity, alpha=args.alpha)
     print(f"wrote {args.output}")
-    print("converged" if atm.converged else "NOT converged", flush=True)
+    if atm.converged and getattr(atm, "top_relaxed", False):
+        print(f"converged (layers above tau {atm.s.top_tau:g} within {atm.s.top_tol:g} K)", flush=True)
+    else:
+        print("converged" if atm.converged else "NOT converged", flush=True)
     return atm
 
 
@@ -414,6 +419,11 @@ def main(argv=None):
                    action="store_false",
                    help="by default a spherical model at log g <= 0 whose depth scale collapses is "
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+    m.add_argument("--top-tau", type=float, default=0.0,
+                   help="relaxed convergence test above this Rosseland tau (0 = off): those layers "
+                   "need |dT| < --top-tol only")
+    m.add_argument("--top-tol", type=float, default=20.0,
+                   help="temperature tolerance (K) for layers above --top-tau (default 20)")
     m.add_argument("--collapse-relax", type=float, default=0.1,
                    help="if a spherical model's depth scale collapses, retry it with this "
                    "--radius-relax before any plane-parallel fallback (0 = off; default 0.1)")

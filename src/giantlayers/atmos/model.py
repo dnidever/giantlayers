@@ -68,6 +68,12 @@ class Settings:
     # 1/r² like gravity; holding g_rad fixed while g drops as layers move
     # out drives a runaway extension of the outer layers.
     grad_dilution: bool = False
+    # Relaxed convergence test for the outermost layers (0 = off): layers
+    # with τ_R < top_tau only need |ΔT| and the undamped step below top_tol
+    # (K); the usual tolerance applies everywhere else.  For models whose
+    # top one or two layers creep or oscillate by a few K indefinitely.
+    top_tau: float = 0.0
+    top_tol: float = 20.0
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
@@ -722,7 +728,18 @@ class Atmosphere:
             # Converged only if the undamped Newton step is small too, so
             # that damping cannot make a stalled model look converged.
             # ... and only once the flux is conserved to flux_tol.
-            if (info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
+            if self.s.top_tau > 0:
+                top = self.tau < self.s.top_tau
+                raw = np.zeros_like(dT)
+                raw[:self._kc] = np.abs(self._raw_dT[:self._kc])
+                body_dT = float(np.max(np.abs(dT[~top]), initial=0.0))
+                body_raw = max(float(np.max(raw[~top], initial=0.0)), deep_raw)
+                top_dT = float(np.max(np.maximum(np.abs(dT[top]), raw[top]), initial=0.0))
+                self.top_relaxed = top_dT >= tol_T
+                ok_T = body_dT < tol_T and body_raw < tol_T and top_dT < self.s.top_tol
+            else:
+                ok_T = info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
+            if (ok_T
                     and info["flux_err"] < self.s.flux_tol
                     and info["flux_err_all"] < self.s.flux_tol_all):
                 self.converged = True
