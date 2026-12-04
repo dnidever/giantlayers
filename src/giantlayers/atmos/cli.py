@@ -145,18 +145,32 @@ def _residual(atm):
     return max(h["max_dT"], h["max_dT_undamped"])
 
 
+_OPACITY_CACHE = {}
+
+
 def compute_model(args):
     from ..lte_chemistry import Thermochemistry
     from .export import write_marcs
     from .model import Atmosphere, Settings, _default_grid, computation_grid
     from .opacity import Opacity
 
-    chem = Thermochemistry(extend_to=CHEMISTRY_TOP)
+    scales = tuple(getattr(args, "scale_species", None) or [])
+    chem = _OPACITY_CACHE.get("chem") or Thermochemistry(extend_to=CHEMISTRY_TOP)
+    _OPACITY_CACHE["chem"] = chem
     ab = _abundances(args, chem)
-    op = Opacity(args.tables, ab, chem)
-    for item in getattr(args, "scale_species", None) or []:
-        name, factor = item.split("=")
-        op.species_scale = {**getattr(op, "species_scale", {}), name: float(factor)}
+    # Continuation and the plane-parallel fallback call compute_model again
+    # with the same composition; reuse the line tables (GBs) instead of
+    # loading a second copy alongside the first.
+    key = (str(args.tables), tuple(sorted(ab.items())), scales)
+    if _OPACITY_CACHE.get("key") == key:
+        op = _OPACITY_CACHE["op"]
+    else:
+        _OPACITY_CACHE.pop("op", None)
+        op = Opacity(args.tables, ab, chem)
+        for item in scales:
+            name, factor = item.split("=")
+            op.species_scale = {**getattr(op, "species_scale", {}), name: float(factor)}
+        _OPACITY_CACHE.update(key=key, op=op)
     spherical = args.mass > 0
     s = Settings(teff=args.teff, logg=args.logg, mass=args.mass if spherical else 1.0,
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
@@ -258,6 +272,9 @@ def compute_model(args):
         sub.mass = 0.0
         sub.plane_parallel_fallback = False
         sub.output = None
+        atm = None   # release the spherical structure before the second solve
+        import gc
+        gc.collect()
         try:
             pp = compute_model(sub)
             if pp is not None and pp.converged:
