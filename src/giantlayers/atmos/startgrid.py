@@ -70,8 +70,16 @@ class StartGrid:
     def nearest(self, teff, logg, mh=0.0, am=0.0, cm=0.0, k=6):
         x = np.array([teff, logg, mh, am, cm])
         d = np.sqrt((((self.params - x) / SCALES)**2).sum(axis=1))
-        idx = np.argsort(d)[:k]
-        return idx, d[idx]
+        # On a regular grid the k-th and (k+1)-th neighbours often tie
+        # (e.g. ±100 K).  Take every model tied with the k-th, so the start
+        # does not depend on how the sort orders equal keys (numpy's SIMD
+        # sorts differ between CPU types).
+        order = np.argsort(d, kind="stable")
+        if len(order) > k:
+            dk = d[order[k - 1]]
+            n = int(np.count_nonzero(d[order] <= dk * (1 + 1e-9) + 1e-12))
+            order = order[:max(k, n)]
+        return order, d[order]
 
     def start_temperature(self, log_tau, teff, logg, mh=0.0, am=0.0, cm=0.0, k=6):
         """T(log_tau) for these parameters, and the distance to the nearest model."""

@@ -186,3 +186,14 @@ def test_chemistry_c_over_o_near_unity():
     ab["C"] = ab["O"] - 0.02
     state = ch.solve(1337.0, 0.05, ab)
     assert state.number_densities["CO"] > 0
+
+
+def test_start_grid_ties_included():
+    import numpy as np
+    from giantlayers.atmos.startgrid import StartGrid, SCALES
+    sg = StartGrid.__new__(StartGrid)
+    sg.params = np.array([[3000 + 100 * i, 0.0, 0.0, 0.0, 0.0] for i in range(-4, 5)], float)
+    idx, d = sg.nearest(3000, 0.0, k=2)
+    # the k-th neighbour (±100 K) ties: both are kept
+    assert sorted(idx.tolist()) == [3, 4, 5]
+    assert np.allclose(sorted(d), [0, 100 / SCALES[0], 100 / SCALES[0]])
