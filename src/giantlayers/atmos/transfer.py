@@ -309,13 +309,17 @@ def moment_solution(radius, chi, eps, feddington, hsurf, planck, spherical):
 
 @njit(cache=True, parallel=True)
 def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanck, J, Hint,
-              dlnchi, weights, spherical):
+              dlnchi, weights, spherical, chi_terms=False, dlnchi_j=None):
     """Response of the energy constraints to temperature changes at each depth.
 
     Holding the Eddington factors, ε and the optical-depth scale of the
     moment equation fixed, J responds to the Planck function through the
     inverse of the moment operator.  The interface fluxes also respond to
-    the local change of extinction.  Returns
+    the local change of extinction.  With ``chi_terms`` J also responds to
+    the change of the optical-depth steps (dlnchi: χ_λ/χ_R per K at each
+    layer, ``dlnchi_j``, which may be dlnchi restricted to some layers),
+    which couples a layer's temperature to J in the layers above and below
+    it.  Returns
 
       RE  (n,)      Σ_λ w κ (J − B)       κ = absorption per gram
       dRE (n, n)    ∂RE_k/∂T_e
@@ -363,6 +367,31 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
                     extra = -hb * dplanck[e, l]
                     for k in range(n):
                         dJ[k, e] += G[k, n - 1] * extra
+            if chi_terms:
+                # ∂R/∂dx_i for each row using step i, R = M J − d; then
+                # dJ[:, e] −= G (∂R/∂dx_i)(∂dx_i/∂lnχ_e) dlnchi_e
+                Jl = J[:, l]
+                for e in range(n):
+                    se = dlnchi_j[e, l]
+                    if se == 0.0:
+                        continue
+                    for i in range(max(e - 1, 0), min(e, n - 2) + 1):
+                        sx = q[i] * chi[i, l] + q[i + 1] * chi[i + 1, l]
+                        ddx = dx[i] * q[e] * chi[e, l] / sx * se
+                        di2 = 1.0 / (dx[i] * dx[i])
+                        yi = f[i] * q[i] * r2[i] * Jl[i]
+                        yj = f[i + 1] * q[i + 1] * r2[i + 1] * Jl[i + 1]
+                        # row i (uses dx[i] as its outer step: top row or "dp")
+                        ri = -(yj - yi) * di2 - 0.5 * r2[i] / q[i] * eps[i, l] * (Jl[i] - planck[i, l])
+                        # row i+1 (uses dx[i] as its inner step: "dm" or bottom row)
+                        j = i + 1
+                        if j == n - 1:
+                            rj = (-(yj - yi) * di2 + 0.5 * r2[j] / q[j] * eps[j, l] * (Jl[j] - planck[j, l])
+                                  + r2[j] * (planck[j, l] - planck[j - 1, l]) / 3.0 * di2)
+                        else:
+                            rj = -(yi - yj) * di2 - 0.5 * r2[j] / q[j] * eps[j, l] * (Jl[j] - planck[j, l])
+                        for k in range(n):
+                            dJ[k, e] -= (G[k, i] * ri + G[k, j] * rj) * ddx
             for k in range(n):
                 wk = w * kappa[k, l]
                 re_p[t, k] += wk * (J[k, l] - planck[k, l])

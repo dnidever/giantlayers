@@ -145,18 +145,35 @@ def _residual(atm):
     return max(h["max_dT"], h["max_dT_undamped"])
 
 
+_OPACITY_CACHE = {}
+
+
 def compute_model(args):
     from ..lte_chemistry import Thermochemistry
     from .export import write_marcs
     from .model import Atmosphere, Settings, _default_grid, computation_grid
     from .opacity import Opacity
 
-    chem = Thermochemistry(extend_to=CHEMISTRY_TOP)
+    scales = tuple(getattr(args, "scale_species", None) or [])
+    chem = _OPACITY_CACHE.get("chem") or Thermochemistry(extend_to=CHEMISTRY_TOP)
+    _OPACITY_CACHE["chem"] = chem
     ab = _abundances(args, chem)
-    op = Opacity(args.tables, ab, chem)
-    for item in getattr(args, "scale_species", None) or []:
-        name, factor = item.split("=")
-        op.species_scale = {**getattr(op, "species_scale", {}), name: float(factor)}
+    # Continuation and the plane-parallel fallback call compute_model again
+    # with the same composition; reuse the line tables (GBs) instead of
+    # loading a second copy alongside the first.
+    key = (str(args.tables), tuple(sorted(ab.items())), scales)
+    if _OPACITY_CACHE.get("key") == key:
+        op = _OPACITY_CACHE["op"]
+        # start the chemistry from scratch, as a fresh load would, so a
+        # reused table set gives the same iteration path
+        op.__dict__.pop("_gas_cache", None)
+    else:
+        _OPACITY_CACHE.pop("op", None)
+        op = Opacity(args.tables, ab, chem)
+        for item in scales:
+            name, factor = item.split("=")
+            op.species_scale = {**getattr(op, "species_scale", {}), name: float(factor)}
+        _OPACITY_CACHE.update(key=key, op=op)
     spherical = args.mass > 0
     s = Settings(teff=args.teff, logg=args.logg, mass=args.mass if spherical else 1.0,
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
@@ -167,6 +184,15 @@ def compute_model(args):
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
                  grad_dilution=getattr(args, "grad_dilution", False),
+                 radius_relax=getattr(args, "radius_relax", 0.3),
+                 accelerate=getattr(args, "accelerate", False),
+                 local_re_tau=getattr(args, "local_re_tau", 0.0),
+                 edd_relax=getattr(args, "edd_relax", 1.0),
+                 osc_damping=getattr(args, "osc_damping", True),
+                 chi_jacobian=getattr(args, "chi_jacobian", False),
+                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 0.0),
+                 relax=getattr(args, "newton_relax", 1.0),
+                 top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
     start_grid = _start_grid_path(getattr(args, "start_grid", None))
@@ -195,6 +221,7 @@ def compute_model(args):
     else:
         try:
             atm.iterate(args.iterations, tol_T=args.tolerance,
+                        formal_iterations=getattr(args, "formal_iterations", 2),
                         give_up_after=_give_up(args))
             failed = None
         except RuntimeError as err:
@@ -223,11 +250,21 @@ def compute_model(args):
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
                  grad_dilution=getattr(args, "grad_dilution", False),
+                 radius_relax=getattr(args, "radius_relax", 0.3),
+                 accelerate=getattr(args, "accelerate", False),
+                 local_re_tau=getattr(args, "local_re_tau", 0.0),
+                 edd_relax=getattr(args, "edd_relax", 1.0),
+                 osc_damping=getattr(args, "osc_damping", True),
+                 chi_jacobian=getattr(args, "chi_jacobian", False),
+                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 0.0),
+                 relax=getattr(args, "newton_relax", 1.0),
+                 top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
             retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
             try:
-                retry.iterate(args.iterations, tol_T=args.tolerance)
+                retry.iterate(args.iterations, tol_T=args.tolerance,
+                              formal_iterations=getattr(args, "formal_iterations", 2))
                 retry_failed = None
             except RuntimeError as err:
                 retry_failed = err
@@ -243,8 +280,33 @@ def compute_model(args):
                         "not converged after log g continuation (first attempt skipped)")
         elif skipped:
             failed = RuntimeError("log g continuation did not converge (first attempt skipped)")
-    if ((failed is not None or not atm.converged) and spherical
-            and getattr(args, "plane_parallel_fallback", False)):
+    relax2 = getattr(args, "collapse_relax", 0.1)
+    collapsed = failed is not None and "depth scale collapsed" in str(failed)
+    if (collapsed and spherical
+            and relax2 > 0 and relax2 < getattr(args, "radius_relax", 0.3)):
+        # Depth-scale collapses are mostly the r(τ) update overshooting in
+        # extended models; retry with stronger under-relaxation (kept off
+        # for normal models, where it slows convergence).
+        import copy
+        import gc
+        print(f"spherical model failed ({failed}); retrying with --radius-relax {relax2}", flush=True)
+        sub = copy.copy(args)
+        sub.radius_relax = relax2
+        sub.collapse_relax = 0.0
+        sub.plane_parallel_fallback = False
+        sub.output = None
+        atm = None
+        gc.collect()
+        try:
+            sph = compute_model(sub)
+            if sph is not None and sph.converged:
+                atm, failed = sph, None
+                print(f"converged spherical with --radius-relax {relax2}", flush=True)
+        except RuntimeError as err:
+            failed = err
+            print(f"retry with --radius-relax {relax2} failed: {err}", flush=True)
+    if (failed is not None and collapsed and spherical and args.logg <= 0.0
+            and getattr(args, "plane_parallel_fallback", True)):
         # Metal- and carbon-rich models at log g <~ -0.3 can have a static
         # plane-parallel solution while the spherical iteration does not
         # settle (the outer layers extend and lose support).
@@ -255,6 +317,9 @@ def compute_model(args):
         sub.mass = 0.0
         sub.plane_parallel_fallback = False
         sub.output = None
+        atm = None   # release the spherical structure before the second solve
+        import gc
+        gc.collect()
         try:
             pp = compute_model(sub)
             if pp is not None and pp.converged:
@@ -271,7 +336,10 @@ def compute_model(args):
         atm.resample(_default_grid())
     write_marcs(atm, args.output, metallicity=args.metallicity, alpha=args.alpha)
     print(f"wrote {args.output}")
-    print("converged" if atm.converged else "NOT converged", flush=True)
+    if atm.converged and getattr(atm, "top_relaxed", False):
+        print(f"converged (layers above tau {atm.s.top_tau:g} within {atm.s.top_tol:g} K)", flush=True)
+    else:
+        print("converged" if atm.converged else "NOT converged", flush=True)
     return atm
 
 
@@ -363,9 +431,41 @@ def main(argv=None):
                    "|d ln kappa_P / d ln T| (default 0.3; 0 = off)")
     m.add_argument("--kappa-limit-min-tau", type=float, default=1e-4,
                    help="apply --kappa-limit only at Rosseland tau >= this (default 1e-4)")
-    m.add_argument("--plane-parallel-fallback", action="store_true",
-                   help="if the spherical model fails, compute it plane-parallel instead (the output "
-                   "is then labelled plane-parallel, mass 0)")
+    m.add_argument("--no-plane-parallel-fallback", dest="plane_parallel_fallback",
+                   action="store_false",
+                   help="by default a spherical model at log g <= 0 whose depth scale collapses is "
+                   "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+    m.add_argument("--chi-jacobian", action="store_true",
+                   help="include the response of J to the optical-depth steps in the Newton Jacobian")
+    m.add_argument("--chi-jacobian-tau", type=float, default=0.0,
+                   help="with --chi-jacobian, include the term only for layers with tau_R below "
+                   "this (0 = all)")
+    m.add_argument("--newton-relax", type=float, default=1.0,
+                   help="factor applied to every Newton temperature correction (default 1)")
+    m.add_argument("--no-osc-damping", dest="osc_damping", action="store_false",
+                   help="turn off the per-layer damping of sign-flipping Newton corrections")
+    m.add_argument("--edd-relax", type=float, default=1.0,
+                   help="under-relaxation of the Eddington factors and surface factor between "
+                   "iterations (1 = none)")
+    m.add_argument("--formal-iterations", type=int, default=2,
+                   help="formal-solution iterations per radiation step (default 2)")
+    m.add_argument("--local-re-tau", type=float, default=0.0,
+                   help="above this Rosseland tau, solve each layer's radiative equilibrium locally "
+                   "with J and Pg fixed and the full kappa(T), instead of the coupled Newton step "
+                   "(0 = off; try 1e-3)")
+    m.add_argument("--accelerate", action="store_true",
+                   help="Aitken extrapolation of layers whose corrections shrink geometrically "
+                   "(for slowly creeping top layers)")
+    m.add_argument("--top-tau", type=float, default=0.0,
+                   help="relaxed convergence test above this Rosseland tau (0 = off): those layers "
+                   "need |dT| < --top-tol only")
+    m.add_argument("--top-tol", type=float, default=20.0,
+                   help="temperature tolerance (K) for layers above --top-tau (default 20)")
+    m.add_argument("--collapse-relax", type=float, default=0.1,
+                   help="if a spherical model's depth scale collapses, retry it with this "
+                   "--radius-relax before any plane-parallel fallback (0 = off; default 0.1)")
+    m.add_argument("--radius-relax", type=float, default=0.3,
+                   help="under-relaxation factor of the spherical depth-scale updates (default 0.3)")
     m.add_argument("--grad-dilution", action="store_true",
                    help="spherical hydrostatics hold g_rad/g fixed (g_rad scaled as 1/r^2) while the "
                    "radii move between transfer solutions")
