@@ -309,7 +309,7 @@ def moment_solution(radius, chi, eps, feddington, hsurf, planck, spherical):
 
 @njit(cache=True, parallel=True)
 def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanck, J, Hint,
-              dlnchi, weights, spherical, chi_terms=False):
+              dlnchi, weights, spherical, chi_terms=False, dlnchi_j=None):
     """Response of the energy constraints to temperature changes at each depth.
 
     Holding the Eddington factors, ε and the optical-depth scale of the
@@ -317,8 +317,9 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
     inverse of the moment operator.  The interface fluxes also respond to
     the local change of extinction.  With ``chi_terms`` J also responds to
     the change of the optical-depth steps (dlnchi: χ_λ/χ_R per K at each
-    layer), which couples a layer's temperature to J in the layers above
-    and below it.  Returns
+    layer, ``dlnchi_j``, which may be dlnchi restricted to some layers),
+    which couples a layer's temperature to J in the layers above and below
+    it.  Returns
 
       RE  (n,)      Σ_λ w κ (J − B)       κ = absorption per gram
       dRE (n, n)    ∂RE_k/∂T_e
@@ -371,7 +372,7 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
                 # dJ[:, e] −= G (∂R/∂dx_i)(∂dx_i/∂lnχ_e) dlnchi_e
                 Jl = J[:, l]
                 for e in range(n):
-                    se = dlnchi[e, l]
+                    se = dlnchi_j[e, l]
                     if se == 0.0:
                         continue
                     for i in range(max(e - 1, 0), min(e, n - 2) + 1):

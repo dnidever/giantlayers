@@ -94,6 +94,7 @@ class Settings:
     # layer's T to J in the layers above, and the cool top layers of some
     # models fall into a limit cycle.
     chi_jacobian: bool = False
+    chi_jacobian_tau: float = 0.0     # apply it only to layers with τ_R below this (0 = all)
     osc_damping: bool = True          # per-layer damping of sign-flipping Newton corrections
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
@@ -324,9 +325,13 @@ class Atmosphere:
                                (" - the hydrostatic atmosphere extends beyond 3 stellar radii "
                                 "(effectively unbound)" if getattr(self, "_extension_clipped", False)
                                 else ""))
+        # χ-response columns only above chi_jacobian_tau (0 = every layer)
+        dlnchi_j = dlnchi
+        if self.s.chi_jacobian and self.s.chi_jacobian_tau > 0:
+            dlnchi_j = np.where((self.tau < self.s.chi_jacobian_tau)[:, None], dlnchi, 0.0)
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical,
-                                      self.s.chi_jacobian)
+                                      self.s.chi_jacobian, dlnchi_j)
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]

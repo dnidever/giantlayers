@@ -234,7 +234,7 @@ def test_linearize_chi_terms_match_finite_differences():
     for e in (3, 10, n - 1):
         dl = np.zeros((n, nl))
         dl[e] = 1.0
-        _, dRE, _, _ = tr.linearize(radius, chi, eps, kap, z0, f, h, B, z0, J, H, dl, w, False, True)
+        _, dRE, _, _ = tr.linearize(radius, chi, eps, kap, z0, f, h, B, z0, J, H, dl, w, False, True, dl)
         hh = 1e-4
         cp, cm = chi.copy(), chi.copy()
         cp[e] *= np.exp(hh)

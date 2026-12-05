@@ -190,6 +190,7 @@ def compute_model(args):
                  edd_relax=getattr(args, "edd_relax", 1.0),
                  osc_damping=getattr(args, "osc_damping", True),
                  chi_jacobian=getattr(args, "chi_jacobian", False),
+                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 0.0),
                  relax=getattr(args, "newton_relax", 1.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
@@ -255,6 +256,7 @@ def compute_model(args):
                  edd_relax=getattr(args, "edd_relax", 1.0),
                  osc_damping=getattr(args, "osc_damping", True),
                  chi_jacobian=getattr(args, "chi_jacobian", False),
+                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 0.0),
                  relax=getattr(args, "newton_relax", 1.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                          fconv_threshold=args.fconv_threshold)
@@ -435,6 +437,9 @@ def main(argv=None):
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
     m.add_argument("--chi-jacobian", action="store_true",
                    help="include the response of J to the optical-depth steps in the Newton Jacobian")
+    m.add_argument("--chi-jacobian-tau", type=float, default=0.0,
+                   help="with --chi-jacobian, include the term only for layers with tau_R below "
+                   "this (0 = all)")
     m.add_argument("--newton-relax", type=float, default=1.0,
                    help="factor applied to every Newton temperature correction (default 1)")
     m.add_argument("--no-osc-damping", dest="osc_damping", action="store_false",
