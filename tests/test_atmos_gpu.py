@@ -58,3 +58,25 @@ def test_gpu_transfer(spherical):
     for key in ("J", "H", "q", "f", "h", "H_surface", "J_formal"):
         # device FMA contraction changes the last bits of the tridiagonal recurrences
         np.testing.assert_allclose(out[key], ref[key], rtol=1e-9, atol=0, err_msg=key)
+
+
+@pytest.mark.parametrize("spherical,chi_terms", [(True, True), (True, False), (False, True)])
+def test_gpu_linearize(spherical, chi_terms):
+    from giantlayers.atmos import transfer as tr
+    r, chi, eps, B = _sphere(n=12, nl=9)
+    n, nl = chi.shape
+    rng = np.random.default_rng(7)
+    f = rng.uniform(0.3, 0.5, (n, nl))
+    h = rng.uniform(0.4, 0.6, nl)
+    J, H, _ = tr.moment_solution(r, chi, eps, f, h, B, spherical)
+    kap, dkap = rng.uniform(1, 2, (n, nl)), rng.uniform(-1e-3, 1e-3, (n, nl))
+    dB = 4 * B / 3000.0
+    dl = rng.uniform(-1e-3, 1e-3, (n, nl))
+    dlj = np.where(np.arange(n)[:, None] < 5, dl, 0.0)
+    w = rng.uniform(0.5, 1.5, nl)
+    args = (r, chi, eps, kap, dkap, f, h, B, dB, J, H, dl, w, spherical, chi_terms, dlj)
+    ref = tr.linearize(*args)
+    out = tr.linearize(*args, gpu=gpu.Backend(min_points=0))
+    for name, a, b in zip(("RE", "dRE", "F", "dF"), out, ref):
+        assert a.shape == b.shape, name
+        np.testing.assert_allclose(a, b, rtol=1e-9, atol=1e-12 * np.abs(b).max(), err_msg=name)

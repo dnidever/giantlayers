@@ -94,10 +94,11 @@ tables takes about 0.01 s instead of about 9 s. Runs on the same node then
 share one copy of the 1.4 GB of tables instead of each holding its own. The
 cache is rebuilt automatically when the table files change.
 
-`--gpu` computes the line and continuum opacity sums and the radiative
-transfer on an NVIDIA GPU. It needs numba's CUDA target
+`--gpu` computes the line and continuum opacity sums, the radiative
+transfer and its linearization (the radiative part of the Jacobian) on an
+NVIDIA GPU. It needs numba's CUDA target
 (`pip install "numba-cuda[cu12]"`). The kernels do the same arithmetic as the
-CPU code, so models agree with CPU runs to roundoff. The Jacobian, chemistry,
+CPU code, so models agree with CPU runs to roundoff. The chemistry,
 convection and hydrostatic bookkeeping stay on the CPU. Check the kernels on a
 GPU node with `python -m pytest tests/test_atmos_gpu.py`; without a GPU, these
 tests run in numba's CUDA simulator when `NUMBA_ENABLE_CUDASIM=1` is set.

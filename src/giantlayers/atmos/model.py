@@ -344,7 +344,7 @@ class Atmosphere:
             dlnchi_j = np.where((self.tau < self.s.chi_jacobian_tau)[:, None], dlnchi, 0.0)
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical,
-                                      chi_on, dlnchi_j)
+                                      chi_on, dlnchi_j, gpu=self.op.__dict__.get("gpu"))
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]
