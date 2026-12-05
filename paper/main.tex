@@ -255,7 +255,7 @@ The iteration needs a starting $T(\tr)$, and in cool giants the choice matters, 
 
 \paragraph{Gravity continuation.} If a model fails, \gl\ converges the same model at $\logg+0.5$, and if necessary $+1.0$, and restarts the target from that structure. In cool, very low-gravity models the template is too hot in the upper layers, and continuation removes most of the resulting stalls.
 
-\paragraph{Plane-parallel fallback.} \gl\ can also recompute a model whose spherical solution collapses as a plane-parallel model and flag it as such. This option is off by default in version 0.1.0. It was enabled at $\logg\le0$ for the final retry of the grid calculation (Section~\ref{sec:failures}) and is on by default at $\logg\le0$ in later versions.
+\paragraph{Plane-parallel fallback.} \gl\ can also recompute a model whose spherical solution collapses as a plane-parallel model and flag it as such. This option is off by default and must be requested explicitly. The grid models of Section~\ref{sec:grid} are kept spherical: points with no static spherical solution are left as holes rather than filled with plane-parallel models.
 
 \subsection{Performance}
 \label{sec:performance}
@@ -438,7 +438,7 @@ Total & 2{,}934 & 1{,}012 & 721 & 1{,}201 \\
 
 1{,}286 models (5.2\%) do not converge. They are concentrated at $0\le\logg\le1$ and in metal-rich and carbon-rich mixtures. Of the 1{,}201 that failed the final retry, 895 creep slowly in the outermost layers ($\tr<10^{-3}$): the corrections there stay above the tolerance for 40 iterations while the rest of the atmosphere has converged. In these models the molecular opacity of the top layers responds steeply to temperature, and the step limiters that keep the iteration stable also slow it. A further 34 stall in the upper layers between $\tr=10^{-3}$ and 0.1, and 119 deeper, near or below $\tr=1$.
 
-The remaining 157 collapse under radiation pressure even with the fallback. In the spherical structure, the outer layers extend until the depth scale degenerates. Started from a converged plane-parallel structure, the spherical iteration of such models still drifts away and diverges, which suggests that no static spherical solution exists for them with this physics. The plane-parallel fallback recovers most of these models (480 of the 1{,}051 earlier collapses), but a plane-parallel model of a giant this extended is only an approximation to its structure. \todo{Update if the plane-parallel-to-spherical restart test changes the counts.}
+The remaining 157 collapse under radiation pressure even with the fallback. In the spherical structure, the outer layers extend until the depth scale degenerates. Started from a converged plane-parallel structure, the spherical iteration of such models still drifts away and diverges, which suggests that no static spherical solution exists for them with this physics. The plane-parallel fallback recovers most of these models (480 of the 1{,}051 earlier collapses), but a plane-parallel model of a giant this extended is only an approximation to its structure. \todo{Counts in this section will change: the plane-parallel grid points are being rerun in spherical geometry (with the optical-depth Jacobian term for $\tr<10^{-2}$), and those without a spherical solution will become holes. Rewrite the plane-parallel numbers in the abstract, Section~\ref{sec:grid} and Table~\ref{tab:retry} once that run is done.}
 
 %% ====================================================================
 \section{Limitations}
