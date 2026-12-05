@@ -20,6 +20,8 @@ import math
 import numpy as np
 
 from ..lte_chemistry import Thermochemistry
+from . import timing
+from .timing import phase
 from ..mixing_length import Enthalpy, henyey_flux
 from . import transfer as tr
 from .opacity import Opacity, planck_lambda, planck_layers
@@ -157,6 +159,10 @@ class Atmosphere:
         further.  Sweeping the two alternately oscillates and diverges at
         log g ≲ 0.5, so the first call converges the plane-parallel
         structure, and later radius updates are under-relaxed."""
+        with phase("hydrostatic"):
+            return self._hydrostatic_driver(sweeps, tol)
+
+    def _hydrostatic_driver(self, sweeps, tol):
         if self.s.spherical and getattr(self, "radius", None) is None:
             self._flat = True
             self._hydrostatic(max(sweeps, 10), tol)
@@ -290,6 +296,10 @@ class Atmosphere:
 
     def radiation(self, formal_iterations=2):
         """Opacities, transfer, derivatives.  Fills self.rt."""
+        with phase("radiation-other"):
+            return self._radiation(formal_iterations)
+
+    def _radiation(self, formal_iterations):
         T, P = self.T, self.Pg
         n = len(T)
         lam = self.op.wavelengths
@@ -316,8 +326,9 @@ class Atmosphere:
             geom = tr.plane_parallel_geometry(self.depth, self.s.n_mu)
         # optical depth above the top layer: τ_λ = τ_R χ_λ/χ_R (MARCS-like)
         top_tau = self.tau[0] * chi[0] / (kr_full[0] * rho[0]) if self.s.top_optical_depth else None
-        sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
-                       top_tau=top_tau, gpu=self.op.__dict__.get("gpu"))
+        with phase("transfer"):
+            sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
+                           top_tau=top_tau, gpu=self.op.__dict__.get("gpu"))
         a = self.s.edd_relax
         if a < 1.0 and getattr(self, "_edd_set", False) and self.feddington is not None \
                 and self.hsurf is not None:
@@ -342,9 +353,10 @@ class Atmosphere:
                   and getattr(self, "_chi_active", True))
         if chi_on and self.s.chi_jacobian_tau > 0:
             dlnchi_j = np.where((self.tau < self.s.chi_jacobian_tau)[:, None], dlnchi, 0.0)
-        RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
-                                      sol["J"], sol["H"], dlnchi, w, self.s.spherical,
-                                      chi_on, dlnchi_j)
+        with phase("linearize"):
+            RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
+                                          sol["J"], sol["H"], dlnchi, w, self.s.spherical,
+                                          chi_on, dlnchi_j)
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]
@@ -367,8 +379,17 @@ class Atmosphere:
         return r["absorption"], r["scattering"]
 
     # ----------------------------------------------------------- convection
+    def _enthalpy_derivatives(self, *args, **kw):
+        """Enthalpy.derivatives, timed as chemistry (it is three chemistry solves)."""
+        with phase("chemistry"):
+            return self.enthalpy.derivatives(*args, **kw)
+
     def convection(self):
         """Henyey MLT flux at the interfaces, with ∂F/∂T_k and ∂F/∂T_{k+1}."""
+        with phase("convection"):
+            return self._convection()
+
+    def _convection(self):
         T, Pg = self.T, self.Pg
         Ptot = Pg + self.prad
         kr = self.rt["kr"]
@@ -389,7 +410,7 @@ class Atmosphere:
             grad = math.log(T[i + 1] / T[i]) / dlnP
             nabla[i] = grad
             try:
-                rho, cp, q, ad = self.enthalpy.derivatives(min(Ti, self.chem.temperatures[-1] - 10.0), Pi, self.abundances,
+                rho, cp, q, ad = self._enthalpy_derivatives(min(Ti, self.chem.temperatures[-1] - 10.0), Pi, self.abundances,
                                                           include_radiation=True)
             except ValueError:
                 continue
@@ -423,6 +444,10 @@ class Atmosphere:
 
     def correction(self):
         """Newton ΔT from RE (upper) and flux (lower) equations."""
+        with phase("correction"):
+            return self._correction()
+
+    def _correction(self):
         rt, cv = self.rt, self.conv
         n = len(self.T)
         Ht = self.flux_target()
@@ -578,6 +603,10 @@ class Atmosphere:
         where c is the transfer/diffusion flux ratio of the last radiation
         solution, and T_k = T_{k−1} (P_k/P_{k−1})^∇ is integrated together
         with hydrostatic equilibrium."""
+        with phase("deep"):
+            return self._integrate_deep(kc, inner_iterations)
+
+    def _integrate_deep(self, kc, inner_iterations):
         n = len(self.T)
         if kc >= n:
             return
@@ -609,7 +638,7 @@ class Atmosphere:
                 ki = math.sqrt(kap[i] * kk)
                 gi = math.sqrt(g[i] * g[k])
                 try:
-                    rho_i, cp, q, ad = self.enthalpy.derivatives(min(ti, self.chem.temperatures[-1] - 10.0), pgi, self.abundances,
+                    rho_i, cp, q, ad = self._enthalpy_derivatives(min(ti, self.chem.temperatures[-1] - 10.0), pgi, self.abundances,
                                                                  include_radiation=True)
                 except ValueError:
                     rho_i, cp, q, ad = None, None, None, None
@@ -781,6 +810,7 @@ class Atmosphere:
             self.hydrostatic(sweeps=10)
         for it in range(n_iter):
             t0 = time.time()
+            timing.start_iteration()
             try:
                 self.radiation(formal_iterations)
             except ValueError as err:
@@ -828,6 +858,7 @@ class Atmosphere:
                         max_dT_undamped=max(float(np.max(np.abs(self._raw_dT[:self._kc]))) if self._kc > 0 else 0.0,
                                             deep_raw),
                         seconds=time.time() - t0)
+            info["phases"] = timing.end_iteration()
             self.history.append(info)
             if verbose:
                 kmax = int(np.argmax(np.abs(dT)))
@@ -836,6 +867,7 @@ class Atmosphere:
                       f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}  k0 {L['k0']} kc {self._kc}"
                       f"  g_rad/g {self.eddington_ratio:.2f}",
                       flush=True)
+                print(f"   time {timing.format_phases(info['phases'])}", flush=True)
             # Converged only if the undamped Newton step is small too, so
             # that damping cannot make a stalled model look converged.
             # ... and only once the flux is conserved to flux_tol.

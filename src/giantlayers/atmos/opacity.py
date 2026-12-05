@@ -12,6 +12,7 @@ import numpy as np
 from numba import njit, prange
 
 from ..lte_chemistry import Thermochemistry
+from .timing import phase
 from .continuum import Continuum
 
 H_PLANCK = 6.62607015e-27
@@ -450,7 +451,8 @@ class Opacity:
         key = round(t / 5.0)
         if initial is None:
             initial = cache.get(key)
-        state = self.chemistry.solve(float(t), float(pressure), self.abundances, initial=initial)
+        with phase("chemistry"):
+            state = self.chemistry.solve(float(t), float(pressure), self.abundances, initial=initial)
         if len(cache) > 4096:
             cache.clear()
         cache[key] = state
@@ -464,7 +466,8 @@ class Opacity:
         if gases is None:
             gases = [self.gas(t, p) for t, p in zip(temperatures, pressures)]
         nl = len(self.wavelengths)
-        absorption, scattering = self.continuum.opacity_layers(temperatures, gases)
+        with phase("continuum"):
+            absorption, scattering = self.continuum.opacity_layers(temperatures, gases)
         weights = np.zeros((n, len(self.lines.names)))
         for k, gas in enumerate(gases):
             nd = gas.number_densities
@@ -475,8 +478,9 @@ class Opacity:
             for i, name in enumerate(self.lines.names):
                 if name in scale:
                     weights[:, i] *= scale[name]
-        absorption += getattr(self, "line_scale", 1.0) * self.lines.opacity(
-            temperatures, np.log10(pressures), weights)
+        with phase("lines"):
+            absorption += getattr(self, "line_scale", 1.0) * self.lines.opacity(
+                temperatures, np.log10(pressures), weights)
         return {"absorption": absorption, "scattering": scattering, "gases": gases,
                 "density": np.array([g.mass_density for g in gases]),
                 "electron_density": np.array([g.electron_density for g in gases])}
