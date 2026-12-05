@@ -89,6 +89,11 @@ class Settings:
     # Under-relaxation of the Eddington factors f and surface factor h
     # carried from one formal solution to the next (1 = none).
     edd_relax: float = 1.0
+    # Include the response of J to the optical-depth steps (χ_λ/χ_R per
+    # layer) in the Jacobian; without it the RE rows miss the coupling of a
+    # layer's T to J in the layers above, and the cool top layers of some
+    # models fall into a limit cycle.
+    chi_jacobian: bool = False
     osc_damping: bool = True          # per-layer damping of sign-flipping Newton corrections
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
@@ -320,7 +325,8 @@ class Atmosphere:
                                 "(effectively unbound)" if getattr(self, "_extension_clipped", False)
                                 else ""))
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
-                                      sol["J"], sol["H"], dlnchi, w, self.s.spherical)
+                                      sol["J"], sol["H"], dlnchi, w, self.s.spherical,
+                                      self.s.chi_jacobian)
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]

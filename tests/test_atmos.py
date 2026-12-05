@@ -213,3 +213,33 @@ def test_aitken_acceleration_of_creeping_layers():
     # layers 0 and 1 creep geometrically: step extrapolated to 8.1/(1-0.9) = 81 K
     assert np.allclose(out[:2], 81.0)
     assert out[2] == 8.1 and out[3] == 8.1    # unchanged
+
+
+def test_linearize_chi_terms_match_finite_differences():
+    import numpy as np
+    from giantlayers.atmos import transfer as tr
+    rng = np.random.default_rng(1)
+    n, nl = 20, 3
+    tau = np.logspace(-4, 2, n)
+    chi = rng.uniform(0.5, 2, nl)[None, :] * (1 + 0.3 * rng.random((n, nl)))
+    radius = -np.concatenate([[0], np.cumsum(np.diff(tau) / chi[1:].mean(1))])
+    eps = rng.uniform(0.5, 1, (n, nl))
+    B = np.linspace(1, 5, n)[:, None] * rng.uniform(0.8, 1.2, (n, nl))
+    f = np.full((n, nl), 1 / 3.0)
+    h = np.full(nl, 0.5)
+    J, H, _ = tr.moment_solution(radius, chi, eps, f, h, B, False)
+    w = np.ones(nl)
+    kap = rng.uniform(1, 2, (n, nl))
+    z0 = np.zeros((n, nl))
+    for e in (3, 10, n - 1):
+        dl = np.zeros((n, nl))
+        dl[e] = 1.0
+        _, dRE, _, _ = tr.linearize(radius, chi, eps, kap, z0, f, h, B, z0, J, H, dl, w, False, True)
+        hh = 1e-4
+        cp, cm = chi.copy(), chi.copy()
+        cp[e] *= np.exp(hh)
+        cm[e] *= np.exp(-hh)
+        Jp = tr.moment_solution(radius, cp, eps, f, h, B, False)[0]
+        Jm = tr.moment_solution(radius, cm, eps, f, h, B, False)[0]
+        num = (w * kap * (Jp - Jm) / (2 * hh)).sum(axis=1)
+        assert np.max(np.abs(num - dRE[:, e])) < 1e-3 * np.max(np.abs(num))
