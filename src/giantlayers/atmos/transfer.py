@@ -464,6 +464,11 @@ def _moment_dm(radius, chi, eps, feddington, hsurf, planck, spherical, nchunk):
 def moment_solution(radius, chi, eps, feddington, hsurf, planck, spherical):
     """Solve the moment equation; return J (n, nλ), interface H (n-1, nλ), q (n, nλ)."""
     f64 = lambda x: np.ascontiguousarray(x, dtype=np.float64)
+    r = np.asarray(radius, dtype=np.float64)
+    d = np.diff(r)
+    if not np.all(np.isfinite(r)) or not (np.all(d < 0) or np.all(d > 0)):
+        # the compiled kernel would divide by zero (and surface as SystemError)
+        raise RuntimeError("depth scale collapsed (layers with zero or negative thickness)")
     return _moment_dm(f64(radius), f64(chi), f64(eps), f64(feddington), f64(hsurf), f64(planck),
                       spherical, _nchunk(chi.shape[1]))
 

@@ -243,3 +243,14 @@ def test_linearize_chi_terms_match_finite_differences():
         Jm = tr.moment_solution(radius, cm, eps, f, h, B, False)[0]
         num = (w * kap * (Jp - Jm) / (2 * hh)).sum(axis=1)
         assert np.max(np.abs(num - dRE[:, e])) < 1e-3 * np.max(np.abs(num))
+
+
+def test_collapsed_radius_raises_runtime_error():
+    """A zero-thickness layer must raise the CLI-recognized RuntimeError, not a numba error."""
+    import pytest
+    from giantlayers.atmos import transfer as tr
+    n, nl = 6, 4
+    radius = np.array([6.0, 5.0, 4.0, 4.0, 2.0, 1.0])
+    ones = np.ones((n, nl))
+    with pytest.raises(RuntimeError, match="depth scale collapsed"):
+        tr.moment_solution(radius, ones, 0.5 * ones, ones / 3, np.full(nl, 0.5), ones, True)
