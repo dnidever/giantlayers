@@ -93,8 +93,9 @@ class Settings:
     # layer) in the Jacobian; without it the RE rows miss the coupling of a
     # layer's T to J in the layers above, and the cool top layers of some
     # models fall into a limit cycle.
-    chi_jacobian: bool = False
-    chi_jacobian_tau: float = 0.0     # apply it only to layers with τ_R below this (0 = all)
+    chi_jacobian: bool = True
+    chi_jacobian_tau: float = 1e-2    # apply it only to layers with τ_R below this (0 = all)
+    chi_jacobian_max_logg: float = 1.5  # and only for log g at or below this (slows cool dwarfs)
     chi_off_dT: float = 1000.0        # drop the term if the undamped step stays above this (K)
     osc_damping: bool = True          # per-layer damping of sign-flipping Newton corrections
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
@@ -328,7 +329,8 @@ class Atmosphere:
                                 else ""))
         # χ-response columns only above chi_jacobian_tau (0 = every layer)
         dlnchi_j = dlnchi
-        chi_on = self.s.chi_jacobian and getattr(self, "_chi_active", True)
+        chi_on = (self.s.chi_jacobian and self.s.logg <= self.s.chi_jacobian_max_logg
+                  and getattr(self, "_chi_active", True))
         if chi_on and self.s.chi_jacobian_tau > 0:
             dlnchi_j = np.where((self.tau < self.s.chi_jacobian_tau)[:, None], dlnchi, 0.0)
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
@@ -845,7 +847,8 @@ class Atmosphere:
                 self.converged = True
                 break
             # iteration 0 from a template is always large; look at 1-3
-            if (self.s.chi_jacobian and getattr(self, "_chi_active", True) and len(self.history) >= 4
+            if (self.s.chi_jacobian and self.s.logg <= self.s.chi_jacobian_max_logg
+                    and getattr(self, "_chi_active", True) and len(self.history) >= 4
                     and min(h["max_dT_undamped"] for h in self.history[-3:]) > self.s.chi_off_dT):
                 # the χ term can make the Newton matrix near-singular (seen in a
                 # warm metal-poor model); fall back to the plain Jacobian

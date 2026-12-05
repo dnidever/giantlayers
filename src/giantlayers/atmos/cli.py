@@ -189,8 +189,8 @@ def compute_model(args):
                  local_re_tau=getattr(args, "local_re_tau", 0.0),
                  edd_relax=getattr(args, "edd_relax", 1.0),
                  osc_damping=getattr(args, "osc_damping", True),
-                 chi_jacobian=getattr(args, "chi_jacobian", False),
-                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 0.0),
+                 chi_jacobian=getattr(args, "chi_jacobian", True),
+                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 1e-2),
                  relax=getattr(args, "newton_relax", 1.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
@@ -255,8 +255,8 @@ def compute_model(args):
                  local_re_tau=getattr(args, "local_re_tau", 0.0),
                  edd_relax=getattr(args, "edd_relax", 1.0),
                  osc_damping=getattr(args, "osc_damping", True),
-                 chi_jacobian=getattr(args, "chi_jacobian", False),
-                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 0.0),
+                 chi_jacobian=getattr(args, "chi_jacobian", True),
+                 chi_jacobian_tau=getattr(args, "chi_jacobian_tau", 1e-2),
                  relax=getattr(args, "newton_relax", 1.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                          fconv_threshold=args.fconv_threshold)
@@ -435,11 +435,14 @@ def main(argv=None):
                    action="store_false",
                    help="by default a spherical model at log g <= 0 whose depth scale collapses is "
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
-    m.add_argument("--chi-jacobian", action="store_true",
-                   help="include the response of J to the optical-depth steps in the Newton Jacobian")
-    m.add_argument("--chi-jacobian-tau", type=float, default=0.0,
-                   help="with --chi-jacobian, include the term only for layers with tau_R below "
-                   "this (0 = all)")
+    m.add_argument("--no-chi-jacobian", dest="chi_jacobian", action="store_false",
+                   help="leave out the response of J to the optical-depth steps in the Newton "
+                   "Jacobian (by default it is included for tau_R < --chi-jacobian-tau at "
+                   "log g <= 1.5)")
+    m.add_argument("--chi-jacobian", dest="chi_jacobian", action="store_true")
+    m.add_argument("--chi-jacobian-tau", type=float, default=1e-2,
+                   help="include the chi-response term only for layers with tau_R below this "
+                   "(default 1e-2; 0 = all)")
     m.add_argument("--newton-relax", type=float, default=1.0,
                    help="factor applied to every Newton temperature correction (default 1)")
     m.add_argument("--no-osc-damping", dest="osc_damping", action="store_false",
