@@ -306,7 +306,7 @@ def compute_model(args):
             failed = err
             print(f"retry with --radius-relax {relax2} failed: {err}", flush=True)
     if (failed is not None and collapsed and spherical and args.logg <= 0.0
-            and getattr(args, "plane_parallel_fallback", True)):
+            and getattr(args, "plane_parallel_fallback", False)):
         # Metal- and carbon-rich models at log g <~ -0.3 can have a static
         # plane-parallel solution while the spherical iteration does not
         # settle (the outer layers extend and lose support).
@@ -431,10 +431,13 @@ def main(argv=None):
                    "|d ln kappa_P / d ln T| (default 0.3; 0 = off)")
     m.add_argument("--kappa-limit-min-tau", type=float, default=1e-4,
                    help="apply --kappa-limit only at Rosseland tau >= this (default 1e-4)")
+    m.add_argument("--plane-parallel-fallback", dest="plane_parallel_fallback",
+                   action="store_true", default=False,
+                   help="recompute a spherical model at log g <= 0 whose depth scale collapses as "
+                   "plane-parallel (written as plane-parallel, mass 0); off by default so a grid "
+                   "never mixes geometries silently")
     m.add_argument("--no-plane-parallel-fallback", dest="plane_parallel_fallback",
-                   action="store_false",
-                   help="by default a spherical model at log g <= 0 whose depth scale collapses is "
-                   "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+                   action="store_false", help="(default) no plane-parallel fallback")
     m.add_argument("--no-chi-jacobian", dest="chi_jacobian", action="store_false",
                    help="leave out the response of J to the optical-depth steps in the Newton "
                    "Jacobian (by default it is included for tau_R < --chi-jacobian-tau at "
