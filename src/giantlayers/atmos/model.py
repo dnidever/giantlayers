@@ -296,7 +296,7 @@ class Atmosphere:
         # optical depth above the top layer: τ_λ = τ_R χ_λ/χ_R (MARCS-like)
         top_tau = self.tau[0] * chi[0] / (kr_full[0] * rho[0]) if self.s.top_optical_depth else None
         sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
-                       top_tau=top_tau)
+                       top_tau=top_tau, gpu=self.op.__dict__.get("gpu"))
         a = self.s.edd_relax
         if a < 1.0 and getattr(self, "_edd_set", False) and self.feddington is not None \
                 and self.hsurf is not None:

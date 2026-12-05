@@ -356,6 +356,7 @@ class LineTables:
         remap[keep] = np.arange(len(keep))
         new = copy.copy(self)
         new.__dict__.pop("_block_ptr", None)
+        new.__dict__.pop("_gpu_state", None)
         offsets, idx_offsets, idx_chunks, val_chunks = [0], [0], [], []
         for s in range(len(self.names)):
             idx = self.indices[self.idx_offsets[s]:self.idx_offsets[s + 1]]
@@ -377,6 +378,10 @@ class LineTables:
     def opacity(self, temperatures, log_pressures, weights):
         """Line opacity (n_layers, nλ) for weights n_s/ρ (n_layers, n_species)."""
         temperatures = np.atleast_1d(np.asarray(temperatures, float))
+        gpu = self.__dict__.get("gpu")
+        if gpu is not None:
+            return gpu.lines(self, temperatures, np.atleast_1d(np.asarray(log_pressures, float)),
+                             np.ascontiguousarray(weights, dtype=float))
         if len(temperatures) > 1:
             ptr = self.__dict__.get("_block_ptr")
             if ptr is None or ptr.shape[0] != len(self.species_np):
@@ -407,6 +412,16 @@ class Opacity:
         self.abundances = dict(abundances)
         self.weights = np.gradient(self.wavelengths)  # trapezoid in λ
 
+    def use_gpu(self, backend):
+        """Evaluate the line and continuum sums with ``backend`` (gpu.Backend), or None for CPU."""
+        for obj in (self, self.lines, self.continuum):
+            if backend is None:
+                obj.__dict__.pop("gpu", None)
+            else:
+                obj.gpu = backend
+        for sub in self.__dict__.get("_subsets", {}).values():
+            sub.use_gpu(backend)
+
     def subset(self, stride):
         """A cheaper Opacity on every ``stride``-th sampling point (same mixture)."""
         # The subset tables are kept: continuation and retry solves with the
@@ -423,6 +438,7 @@ class Opacity:
         new = Opacity(None, self.abundances, self.chemistry, lines=self.lines.subset(keep))
         new.line_scale = getattr(self, "line_scale", 1.0)
         new.species_scale = dict(getattr(self, "species_scale", {}))
+        new.use_gpu(self.__dict__.get("gpu"))
         cache[key] = new
         return new
 

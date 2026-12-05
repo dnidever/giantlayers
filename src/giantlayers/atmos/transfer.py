@@ -642,8 +642,11 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
     return re, dre.T.copy(), f, df.T.copy()
 
 
-def solve(geometry, chi, eps, planck, feddington=None, hsurf=None, iterations=3, top_tau=None):
-    """Iterate formal and moment solutions; return a result dict."""
+def solve(geometry, chi, eps, planck, feddington=None, hsurf=None, iterations=3, top_tau=None,
+          gpu=None):
+    """Iterate formal and moment solutions; return a result dict.
+
+    ``gpu`` (a gpu.Backend) runs the same iteration on a CUDA device."""
     n, nl = chi.shape
     if top_tau is None:
         top_tau = np.zeros(nl)
@@ -651,6 +654,11 @@ def solve(geometry, chi, eps, planck, feddington=None, hsurf=None, iterations=3,
         feddington = np.full((n, nl), 1.0 / 3.0)
     if hsurf is None:
         hsurf = np.full(nl, 0.5)
+    if gpu is not None:
+        return gpu.solve(geometry, np.asarray(chi, dtype=np.float64), np.asarray(eps, dtype=np.float64),
+                         np.asarray(planck, dtype=np.float64), np.asarray(feddington, dtype=np.float64),
+                         np.asarray(hsurf, dtype=np.float64), iterations,
+                         np.asarray(top_tau, dtype=np.float64))
     g = geometry
     J = None
     for it in range(iterations):

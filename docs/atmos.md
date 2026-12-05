@@ -79,6 +79,29 @@ atm.iterate(30)
 write_marcs(atm, "model.mod")
 ```
 
+## Running many models: speed and GPUs
+
+A 3600 K, log g 1.0 spherical model takes about 110 s on 4 CPU cores.
+Grid models are independent of each other. On a CPU node, more models finish
+per hour when several run side by side with one or two threads each than when
+one model at a time uses every core. On 4 cores, four one-thread runs side by
+side gave 1.35 times the throughput of four-thread runs one after another, with
+identical models. Set the thread count with `NUMBA_NUM_THREADS`.
+
+`--table-cache DIR` (or `$GIANTLAYERS_TABLE_CACHE`) writes a prepared copy of
+the line tables on the first run. Later runs memory-map it, so loading the
+tables takes about 0.01 s instead of about 9 s. Runs on the same node then
+share one copy of the 1.4 GB of tables instead of each holding its own. The
+cache is rebuilt automatically when the table files change.
+
+`--gpu` computes the line and continuum opacity sums and the radiative
+transfer on an NVIDIA GPU. It needs numba's CUDA target
+(`pip install "numba-cuda[cu12]"`). The kernels do the same arithmetic as the
+CPU code, so models agree with CPU runs to roundoff. The Jacobian, chemistry,
+convection and hydrostatic bookkeeping stay on the CPU. Check the kernels on a
+GPU node with `python -m pytest tests/test_atmos_gpu.py`; without a GPU, these
+tests run in numba's CUDA simulator when `NUMBA_ENABLE_CUDASIM=1` is set.
+
 ## Comparison with MARCS
 
 These are spherical, 1 M_⊙, solar models with 2 km/s microturbulence, using the MARCS abundances and the MARCS τ_R grid. The iteration started from the MARCS temperatures and was run to convergence (max |ΔT| < 0.5 K). Flux is constant to 0.2%, and radiative equilibrium holds to better than 10⁻⁴.
