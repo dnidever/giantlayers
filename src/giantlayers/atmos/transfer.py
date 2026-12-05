@@ -319,7 +319,7 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
     the change of the optical-depth steps (dlnchi: χ_λ/χ_R per K at each
     layer, ``dlnchi_j``, which may be dlnchi restricted to some layers),
     which couples a layer's temperature to J in the layers above and below
-    it; this enters the RE rows only.  Returns
+    it.  Returns
 
       RE  (n,)      Σ_λ w κ (J − B)       κ = absorption per gram
       dRE (n, n)    ∂RE_k/∂T_e
@@ -342,7 +342,6 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
         coefs = np.zeros(n)
         r2 = np.ones(n)
         dJ = np.zeros((n, n))
-        dJc = np.zeros((n, n))
         for l in range(t, nl, nchunk):
             w = weights[l]
             f = feddington[:, l].copy()
@@ -369,9 +368,6 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
                     for k in range(n):
                         dJ[k, e] += G[k, n - 1] * extra
             if chi_terms:
-                for k in range(n):
-                    for e in range(n):
-                        dJc[k, e] = 0.0
                 # ∂R/∂dx_i for each row using step i, R = M J − d; then
                 # dJ[:, e] −= G (∂R/∂dx_i)(∂dx_i/∂lnχ_e) dlnchi_e
                 Jl = J[:, l]
@@ -395,12 +391,12 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
                         else:
                             rj = -(yi - yj) * di2 - 0.5 * r2[j] / q[j] * eps[j, l] * (Jl[j] - planck[j, l])
                         for k in range(n):
-                            dJc[k, e] -= (G[k, i] * ri + G[k, j] * rj) * ddx
+                            dJ[k, e] -= (G[k, i] * ri + G[k, j] * rj) * ddx
             for k in range(n):
                 wk = w * kappa[k, l]
                 re_p[t, k] += wk * (J[k, l] - planck[k, l])
                 for e in range(n):
-                    dre_p[t, k, e] += wk * (dJ[k, e] + dJc[k, e])
+                    dre_p[t, k, e] += wk * dJ[k, e]
                 dre_p[t, k, k] += w * (dkappa[k, l] * (J[k, l] - planck[k, l])
                                        - kappa[k, l] * dplanck[k, l])
             for k in range(n - 1):

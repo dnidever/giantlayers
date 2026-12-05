@@ -844,16 +844,17 @@ class Atmosphere:
                     and info["flux_err_all"] < self.s.flux_tol_all):
                 self.converged = True
                 break
-            # iteration 0 from a template is always large; look at 1-5
-            if (self.s.chi_jacobian and getattr(self, "_chi_active", True) and len(self.history) >= 6
-                    and min(h["max_dT_undamped"] for h in self.history[-5:]) > self.s.chi_off_dT):
+            # iteration 0 from a template is always large; look at 1-3
+            if (self.s.chi_jacobian and getattr(self, "_chi_active", True) and len(self.history) >= 4
+                    and min(h["max_dT_undamped"] for h in self.history[-3:]) > self.s.chi_off_dT):
                 # the χ term can make the Newton matrix near-singular (seen in a
                 # warm metal-poor model); fall back to the plain Jacobian
                 self._chi_active = False
+                self._giveup_from = it + 1   # restart the stall count
                 if verbose:
-                    print(f"undamped step > {self.s.chi_off_dT:g} K for 5 iterations; "
+                    print(f"undamped step > {self.s.chi_off_dT:g} K for 3 iterations; "
                           "dropping the chi-response Jacobian term", flush=True)
-            if (give_up_after is not None and it + 1 >= give_up_after
+            if (give_up_after is not None and it + 1 - getattr(self, "_giveup_from", 0) >= give_up_after
                     and min(h["max_dT_undamped"] for h in self.history[-3:]) > 100.0):
                 if verbose:
                     print(f"stalled after {it + 1} iterations (undamped step > 100 K)", flush=True)
