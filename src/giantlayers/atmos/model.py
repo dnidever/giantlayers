@@ -462,6 +462,10 @@ class Atmosphere:
                     A[k, k] -= cv["dFb"][k - 1] / (4 * math.pi) * c
                 A[k, k] += cv["dFa"][k] / (4 * math.pi) * c
                 A[k, k + 1] += cv["dFb"][k] / (4 * math.pi) * c
+        # energy-balance residual of the RE rows, including the convective
+        # flux divergence when re_convective is on (diagnostic)
+        re_resid = rt["RE"] / rt["norm"]
+        re_resid[:k0] = -b[:k0]
         for k in range(k0, n):
             i = k - 1
             row = rt["dF"][i].copy()
@@ -545,7 +549,7 @@ class Atmosphere:
                               / np.maximum(np.abs(self._dlnkap_dlnT), 1e-30))
             klim = np.where(self.tau >= self.s.kappa_limit_min_tau, klim, lim)
             dT = klim * np.tanh(dT / klim)
-        self.last = dict(ferr=ferr, fconv=fconv, k0=k0, re=rt["RE"] / rt["norm"], dT=dT,
+        self.last = dict(ferr=ferr, fconv=fconv, k0=k0, re=re_resid, dT=dT,
                          scale=scale, tau_if=tau_if)
         return dT
 
