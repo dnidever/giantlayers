@@ -22,7 +22,7 @@ import numpy as np
 from ..lte_chemistry import Thermochemistry
 from ..mixing_length import Enthalpy, henyey_flux
 from . import transfer as tr
-from .opacity import Opacity, planck_lambda
+from .opacity import Opacity, planck_lambda, planck_layers
 
 SIGMA = 5.670374419e-5
 C_LIGHT = 2.99792458e10
@@ -281,10 +281,7 @@ class Atmosphere:
         chi = (absn + sca) * rho[:, None]
         chi2 = (res2["absorption"] + res2["scattering"]) * res2["density"][:, None]
         eps = absn / (absn + sca)
-        B = np.empty((n, len(lam)))
-        dB = np.empty_like(B)
-        for k in range(n):
-            B[k], dB[k] = planck_lambda(lam, T[k])
+        B, dB = planck_layers(lam, np.asarray(T, dtype=np.float64))
         kr_full = self.op.rosseland(T, absn, sca)
         kr_cheap = self.cheap.rosseland(T, *self._cheap_parts(T, P))
         self.kappa_correction = kr_full / kr_cheap
