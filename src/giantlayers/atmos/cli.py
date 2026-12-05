@@ -148,6 +148,13 @@ def _residual(atm):
 _OPACITY_CACHE = {}
 
 
+def _table_cache(args):
+    """Directory of the prepared line-table cache (--table-cache or $GIANTLAYERS_TABLE_CACHE)."""
+    import os
+    value = getattr(args, "table_cache", None) or os.environ.get("GIANTLAYERS_TABLE_CACHE")
+    return value or None
+
+
 def compute_model(args):
     from ..lte_chemistry import Thermochemistry
     from .export import write_marcs
@@ -169,7 +176,7 @@ def compute_model(args):
         op.__dict__.pop("_gas_cache", None)
     else:
         _OPACITY_CACHE.pop("op", None)
-        op = Opacity(args.tables, ab, chem)
+        op = Opacity(args.tables, ab, chem, table_cache=_table_cache(args))
         for item in scales:
             name, factor = item.split("=")
             op.species_scale = {**getattr(op, "species_scale", {}), name: float(factor)}
@@ -483,6 +490,10 @@ def main(argv=None):
                    "cancels or flips the Planck term (stops top-layer Newton oscillations)")
     m.add_argument("--switch-min-tau", type=float, default=1e-3,
                    help="flux equations are never used above this Rosseland τ")
+    m.add_argument("--table-cache", default=None, metavar="DIR",
+                   help="directory for a prepared copy of the line tables: built on first use, "
+                        "then memory-mapped (fast start, pages shared by runs on one node); "
+                        "default $GIANTLAYERS_TABLE_CACHE, else none")
     m.add_argument("--start-grid", default="auto",
                    help="index (.npz from `startgrid`) of converged models whose interpolated T(τ) "
                    "starts the iteration; 'auto' (default) uses the index shipped with the package "
