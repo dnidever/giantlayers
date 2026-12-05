@@ -268,6 +268,26 @@ class Atmosphere:
             self.radius = None
 
     # ------------------------------------------------------------ transfer
+    def _check_depth_scale(self, radius):
+        """Raise RuntimeError("depth scale collapsed ...") if any layer has zero or negative
+        thickness (the CLI recognizes this message and tries continuation/collapse retry)."""
+        steps = np.diff(radius) if self.s.spherical else np.diff(self.depth)
+        if np.all(np.isfinite(radius)) and (np.all(steps < 0) if self.s.spherical
+                                            else np.all(steps > 0)):
+            return
+        grad = getattr(self, "grad", None)
+        try:
+            edd = float(np.max(grad / self.local_gravity())) if grad is not None else float("nan")
+        except Exception:
+            edd = float("nan")
+        raise RuntimeError("depth scale collapsed (layers with zero or negative thickness); "
+                           f"max g_rad/g = {edd:.2f}" +
+                           (" - radiation pressure exceeds gravity (super-Eddington) in the "
+                            "current structure" if edd >= 1 else "") +
+                           (" - the hydrostatic atmosphere extends beyond 3 stellar radii "
+                            "(effectively unbound)" if getattr(self, "_extension_clipped", False)
+                            else ""))
+
     def radiation(self, formal_iterations=2):
         """Opacities, transfer, derivatives.  Fills self.rt."""
         T, P = self.T, self.Pg
@@ -287,12 +307,13 @@ class Atmosphere:
         self.kappa_correction = kr_full / kr_cheap
         # depth scale consistent with the full κ_R
         self._update_radius(kr_full, rho)
+        radius = self.radius if self.s.spherical else -self.depth
+        # check before the transfer kernels, which cannot handle zero-thickness layers
+        self._check_depth_scale(radius)
         if self.s.spherical:
             geom = tr.spherical_geometry(self.radius, self.s.core_rays)
-            radius = self.radius
         else:
             geom = tr.plane_parallel_geometry(self.depth, self.s.n_mu)
-            radius = -self.depth
         # optical depth above the top layer: τ_λ = τ_R χ_λ/χ_R (MARCS-like)
         top_tau = self.tau[0] * chi[0] / (kr_full[0] * rho[0]) if self.s.top_optical_depth else None
         sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
@@ -314,16 +335,7 @@ class Atmosphere:
         chiR = kr_full * rho
         chiR2 = self.op.rosseland(T + dT, res2["absorption"], res2["scattering"]) * res2["density"]
         dlnchi = (np.log(chi2) - np.log(chi) - (np.log(chiR2) - np.log(chiR))[:, None]) / dT[:, None]
-        steps = np.diff(radius) if self.s.spherical else np.diff(self.depth)
-        if not np.all(np.isfinite(radius)) or (np.any(steps >= 0) if self.s.spherical else np.any(steps <= 0)):
-            edd = float(np.max(self.grad / self.local_gravity()))
-            raise RuntimeError("depth scale collapsed (layers with zero or negative thickness); "
-                               f"max g_rad/g = {edd:.2f}" +
-                               (" - radiation pressure exceeds gravity (super-Eddington) in the "
-                                "current structure" if edd >= 1 else "") +
-                               (" - the hydrostatic atmosphere extends beyond 3 stellar radii "
-                                "(effectively unbound)" if getattr(self, "_extension_clipped", False)
-                                else ""))
+        self._check_depth_scale(radius)
         # χ-response columns only above chi_jacobian_tau (0 = every layer)
         dlnchi_j = dlnchi
         chi_on = (self.s.chi_jacobian and self.s.logg <= self.s.chi_jacobian_max_logg
