@@ -36,7 +36,7 @@
 \input{authors.tex}
 
 \begin{abstract}
-We present \gl, an open-source Python code that computes one-dimensional, hydrostatic, line-blanketed model atmospheres in local thermodynamic equilibrium (LTE) for cool giant stars. \gl\ follows the physical model of \marcs: opacity sampling at 101{,}505 wavelengths, spherical radiative transfer with variable Eddington factors and coherent scattering, chemical equilibrium with 29 molecules, and mixing-length convection. Line opacity is stored as per-species cross sections and weighted by the equilibrium number densities, so a model can be computed for any abundance mixture without rebuilding opacity tables. The temperature correction is a Newton step on radiative equilibrium and flux constancy, linearized through the inverse moment operator, with the convection zone integrated inward. Step limiters tied to the temperature sensitivity of the molecular opacity, and starting structures interpolated from a grid of converged models, let the solver converge in the cool, low-gravity regime where molecular dissociation makes the iteration stiff. Started from a generic template, all 100 of a set of APOGEE \marcs\ models spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$ converge, in a median of 10 iterations, with a median temperature difference from \marcs\ of 13\,K RMS over $-4\le\ltr\le0$ (maximum 52\,K) and a median gas-pressure difference of $+0.009$\,dex. The response of the structure to changes in [$\alpha$/M] and [C/M] matches that of \marcs\ to a few kelvin. Applied to the 24{,}956 cool ($\teff\le4000$\,K), low-gravity ($\logg\le1.5$) points at which the APOGEE \marcs\ grid has no converged model, \gl\ converges \pending{21{,}770 (87\%)}. The remaining failures are mostly upper-layer stalls driven by molecular opacity and radiation-pressure collapses of the spherical structure. Carbon-rich atmospheres remain the least certain, owing to differences in the carbon-molecule opacity data.
+We present \gl, an open-source Python code that computes one-dimensional, hydrostatic, line-blanketed model atmospheres in local thermodynamic equilibrium (LTE) for cool giant stars. \gl\ follows the physical model of \marcs: opacity sampling at 101{,}505 wavelengths, spherical radiative transfer with variable Eddington factors and coherent scattering, chemical equilibrium with 29 molecules, and mixing-length convection. Line opacity is stored as per-species cross sections and weighted by the equilibrium number densities, so a model can be computed for any abundance mixture without rebuilding opacity tables. The temperature correction is a Newton step on radiative equilibrium and flux constancy, linearized through the inverse moment operator, with the convection zone integrated inward. Step limiters tied to the temperature sensitivity of the molecular opacity, and starting structures interpolated from a grid of converged models, let the solver converge in the cool, low-gravity regime where molecular dissociation makes the iteration stiff. Started from a generic template, all 100 of a set of APOGEE \marcs\ models spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$ converge, in a median of 10 iterations, with a median temperature difference from \marcs\ of 13\,K RMS over $-4\le\ltr\le0$ (maximum 52\,K) and a median gas-pressure difference of $+0.009$\,dex. The response of the structure to changes in [$\alpha$/M] and [C/M] matches that of \marcs\ to a few kelvin. Applied to the 24{,}956 cool ($\teff\le4000$\,K), low-gravity ($\logg\le1.5$) points at which the APOGEE \marcs\ grid has no converged model, \gl\ converges 23{,}670 (94.8\%), 767 of them in plane-parallel geometry after the spherical structure collapsed. Most of the remaining failures are slow drifts of the outermost layers ($\tr<10^{-3}$) in models whose molecular opacity responds steeply to temperature. Carbon-rich atmospheres remain the least certain, owing to differences in the carbon-molecule opacity data.
 \end{abstract}
 
 \keywords{Stellar atmospheres (1584) --- Model atmospheres (1067) --- Radiative transfer (1335) --- Late-type giant stars (908) --- Red giant stars (1372) --- Computational methods (1965)}
@@ -255,7 +255,7 @@ The iteration needs a starting $T(\tr)$, and in cool giants the choice matters, 
 
 \paragraph{Gravity continuation.} If a model fails, \gl\ converges the same model at $\logg+0.5$, and if necessary $+1.0$, and restarts the target from that structure. In cool, very low-gravity models the template is too hot in the upper layers, and continuation removes most of the resulting stalls.
 
-\paragraph{Plane-parallel fallback.} \gl\ can also recompute a model whose spherical solution collapses as a plane-parallel model and flag it as such. This option is off by default in the version described here (Section~\ref{sec:failures}).
+\paragraph{Plane-parallel fallback.} \gl\ can also recompute a model whose spherical solution collapses as a plane-parallel model and flag it as such. This option is off by default in version 0.1.0. It was enabled at $\logg\le0$ for the final retry of the grid calculation (Section~\ref{sec:failures}) and is on by default at $\logg\le0$ in later versions.
 
 \subsection{Performance}
 \label{sec:performance}
@@ -411,16 +411,34 @@ Figure~\ref{fig:atlas} shows the differences. Over $-4\le\ltr\le0$, the RMS temp
 
 \subsection{The missing models}
 
-The APOGEE \marcs\ grid has \pending{90{,}149} failed points out of \pending{473{,}850}. We attempted all \pending{24{,}956} failed points with $\teff\le4000$\,K and $\logg\le1.5$, the regime of luminous red giants and the one in which \marcs\ fails most often. Each model used the abundances of the corresponding grid point and the default solver options, starting from an interpolated structure where one was available, with gravity continuation if the first attempt failed.
+The APOGEE \marcs\ grid has \pending{90{,}149} failed points out of \pending{473{,}850}. We attempted all 24{,}956 failed points with $\teff\le4000$\,K and $\logg\le1.5$, the regime of luminous red giants and the one in which \marcs\ fails most often. Each model used the abundances of the corresponding grid point and the default solver options, starting from an interpolated structure where one was available, with gravity continuation if the first attempt failed.
 
 \subsection{Results}
 
-\pending{21{,}770} of the \pending{24{,}956} models converged (\pending{87.2\%}). \todo{Figure: converged fraction per (Teff, log g) cell, and vs [M/H] and [C/M]. Update with the final combined retry.}
+The full run, with version 0.1.0 and the default options, converged 21{,}770 of the 24{,}956 models (87.2\%). Two pilot reruns of failed subsets with intermediate development versions recovered 52 and 115 more. A final retry of the remaining 2{,}934 failures used a later version that adds a restart after a collapse of the spherical depth scale, the plane-parallel fallback at $\logg\le0$ and stronger under-relaxation of the radius update (0.1 instead of 0.3). It converged 1{,}733 of them, 1{,}012 in spherical and 721 in plane-parallel geometry, at a cost of 9{,}413 core-hours on AMD EPYC nodes (Table~\ref{tab:retry}).
+
+In total, 23{,}670 of the 24{,}956 models converged (94.8\%). 767 of these (3.1\% of the attempted points) are plane-parallel models, flagged as such in the output, and the rest are spherical. \todo{Figure: converged fraction per (Teff, log g) cell, and vs [M/H] and [C/M].}
+
+\begin{deluxetable}{lcccc}
+\tablecaption{Final retry of the grid failures\label{tab:retry}}
+\tablehead{\colhead{Earlier failure} & \colhead{Attempted} & \colhead{Spherical} & \colhead{Plane-parallel} & \colhead{Still failing}}
+\startdata
+Upper-layer stall & 1{,}740 & 797 & 234 & 709 \\
+Collapse & 1{,}051 & 157 & 480 & 414 \\
+Deep stall & 109 & 42 & 2 & 65 \\
+Earlier pilot failure & 29 & 11 & 5 & 13 \\
+Chemistry & 5 & 5 & 0 & 0 \\
+Total & 2{,}934 & 1{,}012 & 721 & 1{,}201 \\
+\enddata
+\tablecomments{Rows classify the models by how they failed before the retry. ``Spherical'' and ``Plane-parallel'' give the geometry of the converged retry models.}
+\end{deluxetable}
 
 \subsection{Failures}
 \label{sec:failures}
 
-The \pending{3186} failures fall into three main groups. \pending{About 1900} stall in the upper layers ($\tr<0.1$), mostly in metal-poor ($\mh<-1.5$) or carbon-rich models at 2800--3600\,K, where the molecular opacity responds sharply to temperature. \pending{About 1130} collapse under radiation pressure: in the spherical structure, the outer layers extend until the depth scale degenerates. Started from a converged plane-parallel structure, the spherical iteration still drifts away and diverges, while the same models computed in plane-parallel geometry converged in all 7 cases tested. The remainder (\pending{about 150}) are deeper stalls, earlier pilot failures and chemistry failures. \todo{Final numbers after the combined retry with the C3 limiter and top-layer safeguard; state the plane-parallel fallback decision.}
+1{,}286 models (5.2\%) do not converge. They are concentrated at $0\le\logg\le1$ and in metal-rich and carbon-rich mixtures. Of the 1{,}201 that failed the final retry, 895 creep slowly in the outermost layers ($\tr<10^{-3}$): the corrections there stay above the tolerance for 40 iterations while the rest of the atmosphere has converged. In these models the molecular opacity of the top layers responds steeply to temperature, and the step limiters that keep the iteration stable also slow it. A further 34 stall in the upper layers between $\tr=10^{-3}$ and 0.1, and 119 deeper, near or below $\tr=1$.
+
+The remaining 157 collapse under radiation pressure even with the fallback. In the spherical structure, the outer layers extend until the depth scale degenerates. Started from a converged plane-parallel structure, the spherical iteration of such models still drifts away and diverges, which suggests that no static spherical solution exists for them with this physics. The plane-parallel fallback recovers most of these models (480 of the 1{,}051 earlier collapses), but a plane-parallel model of a giant this extended is only an approximation to its structure. \todo{Update if the plane-parallel-to-spherical restart test changes the counts.}
 
 %% ====================================================================
 \section{Limitations}
@@ -440,7 +458,7 @@ A converged \gl\ model is a numerical solution of the stated equations for the s
 \section{Summary}
 \label{sec:summary}
 
-\gl\ is an open-source Python code that computes spherical, line-blanketed, LTE model atmospheres for cool giants, following the physical model of \marcs. Opacity sampling with species-by-species cross-section tables lets it compute any abundance mixture from one set of tables. A Newton temperature correction with opacity-aware step control, together with starting structures interpolated from a grid of converged models, lets it converge in the stiff, molecule-dominated regime of cool, low-gravity giants. \gl\ reproduces 100 APOGEE \marcs\ models to a median of 13\,K RMS in temperature and 0.009\,dex in gas pressure, and converges \pending{87\%} of the cool, low-gravity points at which the APOGEE \marcs\ grid has no model. Future work will extend the treatment to dust formation and to three-dimensional models of cool giant atmospheres.
+\gl\ is an open-source Python code that computes spherical, line-blanketed, LTE model atmospheres for cool giants, following the physical model of \marcs. Opacity sampling with species-by-species cross-section tables lets it compute any abundance mixture from one set of tables. A Newton temperature correction with opacity-aware step control, together with starting structures interpolated from a grid of converged models, lets it converge in the stiff, molecule-dominated regime of cool, low-gravity giants. \gl\ reproduces 100 APOGEE \marcs\ models to a median of 13\,K RMS in temperature and 0.009\,dex in gas pressure, and converges 95\% of the cool, low-gravity points at which the APOGEE \marcs\ grid has no model. Future work will extend the treatment to dust formation and to three-dimensional models of cool giant atmospheres.
 
 \begin{acknowledgments}
 \todo{Acknowledgments, funding, computing (MSU Tempest cluster).}
