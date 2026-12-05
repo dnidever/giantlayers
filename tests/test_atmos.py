@@ -197,3 +197,19 @@ def test_start_grid_ties_included():
     # the k-th neighbour (±100 K) ties: both are kept
     assert sorted(idx.tolist()) == [3, 4, 5]
     assert np.allclose(sorted(d), [0, 100 / SCALES[0], 100 / SCALES[0]])
+
+
+def test_aitken_acceleration_of_creeping_layers():
+    import numpy as np
+    from giantlayers.atmos.model import Atmosphere, Settings
+    atm = Atmosphere.__new__(Atmosphere)
+    atm.s = Settings(teff=3500, logg=0.0, accelerate=True)
+    atm.T = np.full(4, 2000.0)
+    atm._kc = 3
+    out = None
+    # layers 0-1 shrink by r = 0.9; layer 2 flips sign; layer 3 is below kc
+    for d, flip in ((10.0, 1), (9.0, -1), (8.1, 1)):
+        out = atm._accelerate(np.array([d, d, flip * d, d]))
+    # layers 0 and 1 creep geometrically: step extrapolated to 8.1/(1-0.9) = 81 K
+    assert np.allclose(out[:2], 81.0)
+    assert out[2] == 8.1 and out[3] == 8.1    # unchanged

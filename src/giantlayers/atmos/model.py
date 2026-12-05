@@ -74,6 +74,11 @@ class Settings:
     # top one or two layers creep or oscillate by a few K indefinitely.
     top_tau: float = 0.0
     top_tol: float = 20.0
+    # Aitken (geometric-series) extrapolation of slowly creeping layers:
+    # where a layer's last three corrections keep their sign and shrink by a
+    # steady factor r (0.5-0.97), its step is extrapolated to dT/(1 - r),
+    # capped at max_dlnT.  Applied at most every third iteration.
+    accelerate: bool = False
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
@@ -662,6 +667,32 @@ class Atmosphere:
         return dT
 
     # --------------------------------------------------------------- driver
+    def _accelerate(self, dT):
+        """Aitken extrapolation of layers whose corrections shrink geometrically."""
+        hist = getattr(self, "_acc_hist", [])
+        hist = (hist + [dT.copy()])[-3:]
+        self._acc_hist = hist
+        self._acc_wait = getattr(self, "_acc_wait", 0) + 1
+        if len(hist) < 3 or self._acc_wait < 3:
+            return dT
+        d0, d1, d2 = hist
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r1 = d1 / d0
+            r2 = d2 / d1
+        ok = ((r1 > 0.5) & (r1 < 0.97) & (r2 > 0.5) & (r2 < 0.97) & (np.abs(r1 - r2) < 0.1)
+              & (np.abs(d2) > 0.5))
+        kc = getattr(self, "_kc", len(dT))
+        ok[kc:] = False
+        if not np.any(ok):
+            return dT
+        lim = self.s.max_dlnT * self.T
+        ext = dT.copy()
+        ext[ok] = np.clip(dT[ok] / (1.0 - r2[ok]), -lim[ok], lim[ok])
+        self._acc_wait = 0
+        self._acc_hist = []
+        self._accelerated = int(np.count_nonzero(ok))
+        return ext
+
     def iterate(self, n_iter=20, tol_T=0.5, verbose=True, formal_iterations=2, give_up_after=None):
         """Iterate to convergence.  With ``give_up_after`` the loop stops early
         (``converged`` stays False) once that many iterations have passed and
@@ -690,6 +721,8 @@ class Atmosphere:
                 raise RuntimeError("the temperature correction is non-finite (singular "
                                    "linearization); max g_rad/g = "
                                    f"{self.eddington_ratio:.2f}")
+            if self.s.accelerate:
+                dT = self._accelerate(dT)
             self.T = self.T + dT
             self.T = np.maximum(self.T, 1000.0)
             self.hydrostatic()
