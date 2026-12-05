@@ -30,6 +30,59 @@ def planck_lambda(wavelength_angstrom, temperature):
     return b, db
 
 
+
+@njit(cache=True)
+def _planck_consts(wavelength_angstrom):
+    nl = wavelength_angstrom.shape[0]
+    c = np.empty(nl)
+    x1 = np.empty(nl)
+    for m in range(nl):
+        lam = wavelength_angstrom[m] * 1e-8
+        c[m] = 2 * H_PLANCK * C_LIGHT**2 / (lam * lam * lam * lam * lam) * 1e-8
+        x1[m] = HC_K_ANGSTROM / wavelength_angstrom[m]
+    return c, x1
+
+
+@njit(cache=True, parallel=True)
+def planck_layers(wavelength_angstrom, temperatures):
+    """B_λ and ∂B_λ/∂T (n_layers, nλ) for many temperatures (as planck_lambda)."""
+    n = temperatures.shape[0]
+    nl = wavelength_angstrom.shape[0]
+    c, x1 = _planck_consts(wavelength_angstrom)
+    B = np.empty((n, nl))
+    dB = np.empty((n, nl))
+    for k in prange(n):
+        t = temperatures[k]
+        it = 1.0 / t
+        for m in range(nl):
+            x = min(x1[m] * it, 700.0)
+            em1 = math.expm1(x)
+            b = c[m] / em1
+            B[k, m] = b
+            dB[k, m] = b * x * it * (em1 + 1.0) / em1
+    return B, dB
+
+
+@njit(cache=True, parallel=True)
+def _rosseland(wavelength_angstrom, weights, temperatures, absorption, scattering):
+    n = temperatures.shape[0]
+    nl = wavelength_angstrom.shape[0]
+    c, x1 = _planck_consts(wavelength_angstrom)
+    out = np.empty(n)
+    for k in prange(n):
+        t = temperatures[k]
+        it = 1.0 / t
+        num = 0.0
+        den = 0.0
+        for m in range(nl):
+            x = min(x1[m] * it, 700.0)
+            em1 = math.expm1(x)
+            wdb = weights[m] * (c[m] / em1 * x * it * (em1 + 1.0) / em1)
+            num += wdb
+            den += wdb / (absorption[k, m] + scattering[k, m])
+        out[k] = num / den
+    return out
+
 @njit(cache=True, parallel=True)
 def _line_sum(offsets, idx_offsets, indices, values, n_t, n_p, theta_grid, logp_grid, species_np,
               thetas, logps, weights, n_lambda):
@@ -85,12 +138,163 @@ def _line_sum(offsets, idx_offsets, indices, values, n_t, n_p, theta_grid, logp_
     return out
 
 
+_LINE_BLOCK = 128   # wavelengths per cache block in _line_sum_blocked
+
+
+@njit(cache=True, parallel=True)
+def _line_sum_blocked(offsets, idx_offsets, indices, values, block_ptr, n_t, n_p, theta_grid,
+                      logp_grid, species_np, thetas, logps, weights, n_lambda):
+    """Same result as ``_line_sum``, computed block by block in wavelength.
+
+    ``block_ptr[s, b]`` is the first sparse entry of species s at or beyond
+    wavelength block b.  Each block is done for all layers before the next,
+    so the table rows of a block are read from memory once rather than once
+    per layer."""
+    n_layers = thetas.shape[0]
+    n_species = species_np.shape[0]
+    nblock = block_ptr.shape[1] - 1
+    out = np.zeros((n_layers, n_lambda))
+    its = np.zeros(n_layers, np.int64)
+    fts = np.zeros(n_layers)
+    ips = np.zeros(n_layers, np.int64)
+    fps = np.zeros(n_layers)
+    for layer in range(n_layers):
+        th = thetas[layer]
+        lp = logps[layer]
+        it = 0
+        while it < n_t - 2 and theta_grid[it + 1] < th:
+            it += 1
+        ft = (th - theta_grid[it]) / (theta_grid[it + 1] - theta_grid[it])
+        its[layer] = it
+        fts[layer] = min(max(ft, 0.0), 1.0)
+        ip = 0
+        while ip < n_p - 2 and logp_grid[ip + 1] < lp:
+            ip += 1
+        fp = (lp - logp_grid[ip]) / (logp_grid[ip + 1] - logp_grid[ip])
+        ips[layer] = ip
+        fps[layer] = min(max(fp, 0.0), 1.0)
+    for blk in prange(nblock):
+        for layer in range(n_layers):
+            it = its[layer]
+            ft = fts[layer]
+            row = out[layer]
+            for s in range(n_species):
+                w = weights[layer, s]
+                if w <= 0.0:
+                    continue
+                j0 = block_ptr[s, blk]
+                j1 = block_ptr[s, blk + 1]
+                if j1 <= j0:
+                    continue
+                npp = species_np[s]
+                start = offsets[s]
+                nnz = (offsets[s + 1] - start) // (n_t * npp)
+                istart = idx_offsets[s]
+                if npp == 1:
+                    ip = 0
+                    fp = 0.0
+                else:
+                    ip = ips[layer]
+                    fp = fps[layer]
+                b00 = start + (it * npp + ip) * nnz
+                b10 = start + ((it + 1) * npp + ip) * nnz
+                w00 = (1 - ft) * (1 - fp)
+                w10 = ft * (1 - fp)
+                if npp > 1:
+                    b01 = b00 + nnz
+                    b11 = b10 + nnz
+                    w01 = (1 - ft) * fp
+                    w11 = ft * fp
+                    for j in range(j0, j1):
+                        v = w00 * values[b00 + j] + w10 * values[b10 + j]
+                        v += w01 * values[b01 + j] + w11 * values[b11 + j]
+                        if v > -36.0:
+                            row[indices[istart + j]] += w * math.exp(2.302585092994046 * v)
+                else:
+                    for j in range(j0, j1):
+                        v = w00 * values[b00 + j] + w10 * values[b10 + j]
+                        if v > -36.0:
+                            row[indices[istart + j]] += w * math.exp(2.302585092994046 * v)
+    return out
+
+
+def _block_pointers(indices, idx_offsets, n_lambda, block=_LINE_BLOCK):
+    """First sparse entry of each species at or beyond each wavelength block."""
+    edges = np.arange(0, n_lambda + block, block)
+    edges[-1] = max(edges[-1], n_lambda)
+    n_species = len(idx_offsets) - 1
+    ptr = np.empty((n_species, len(edges)), dtype=np.int64)
+    for s in range(n_species):
+        idx = indices[idx_offsets[s]:idx_offsets[s + 1]]
+        ptr[s] = np.searchsorted(idx, edges)
+    return ptr
+
+
 class LineTables:
     """Sparse in-memory store of the per-species line tables."""
 
-    def __init__(self, directory, species=None, floor_margin=0.0):
+    _CACHE_FIELDS = ("wavelengths", "theta_grid_desc", "theta_grid", "species_np", "offsets",
+                     "indices", "idx_offsets", "values", "logp_grid")
+    _CACHE_VERSION = 1
+
+    def __init__(self, directory, species=None, floor_margin=0.0, cache=None):
         directory = Path(directory)
         files = sorted(directory.glob("*.npz"))
+        if cache is not None:
+            signature = self._signature(files, species)
+            if self._load_cache(Path(cache), signature):
+                return
+        self._build(files, species)
+        if cache is not None:
+            self._save_cache(Path(cache), signature)
+
+    # ------------------------------------------------------------- cache
+    @classmethod
+    def _signature(cls, files, species):
+        """Identifies the table set: file names, sizes and modification times."""
+        stats = [(p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in files]
+        return {"version": cls._CACHE_VERSION, "files": stats,
+                "species": sorted(species) if species is not None else None}
+
+    def _load_cache(self, cache, signature):
+        import json
+        meta = cache / "meta.json"
+        try:
+            info = json.loads(meta.read_text())
+        except (OSError, ValueError):
+            return False
+        if info.get("signature") != json.loads(json.dumps(signature)):
+            return False
+        try:
+            for name in self._CACHE_FIELDS:
+                # memory-mapped and read-only: processes on one node share the pages
+                setattr(self, name, np.asarray(np.load(cache / f"{name}.npy", mmap_mode="r")))
+        except (OSError, ValueError):
+            return False
+        self.names = list(info["names"])
+        self.n_t = int(info["n_t"])
+        return True
+
+    def _save_cache(self, cache, signature):
+        """Write the prepared arrays (best effort; a failed write only skips the cache)."""
+        import json
+        import os
+        import tempfile
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            tmp = Path(tempfile.mkdtemp(prefix=cache.name + ".tmp", dir=cache.parent))
+            for name in self._CACHE_FIELDS:
+                np.save(tmp / f"{name}.npy", np.ascontiguousarray(getattr(self, name)))
+            (tmp / "meta.json").write_text(json.dumps({"signature": signature, "names": self.names,
+                                                       "n_t": self.n_t}))
+            if cache.exists():
+                import shutil
+                shutil.rmtree(cache, ignore_errors=True)
+            os.replace(tmp, cache)
+        except OSError:
+            pass
+
+    def _build(self, files, species):
         names, offsets, idx_chunks, val_chunks, nps = [], [0], [], [], []
         grid = theta = logp_atom = None
         for path in files:
@@ -151,6 +355,7 @@ class LineTables:
         remap = np.full(len(self.wavelengths), -1, dtype=np.int64)
         remap[keep] = np.arange(len(keep))
         new = copy.copy(self)
+        new.__dict__.pop("_block_ptr", None)
         offsets, idx_offsets, idx_chunks, val_chunks = [0], [0], [], []
         for s in range(len(self.names)):
             idx = self.indices[self.idx_offsets[s]:self.idx_offsets[s + 1]]
@@ -171,6 +376,18 @@ class LineTables:
 
     def opacity(self, temperatures, log_pressures, weights):
         """Line opacity (n_layers, nλ) for weights n_s/ρ (n_layers, n_species)."""
+        temperatures = np.atleast_1d(np.asarray(temperatures, float))
+        if len(temperatures) > 1:
+            ptr = self.__dict__.get("_block_ptr")
+            if ptr is None or ptr.shape[0] != len(self.species_np):
+                ptr = self._block_ptr = _block_pointers(self.indices, self.idx_offsets,
+                                                        len(self.wavelengths))
+            return _line_sum_blocked(self.offsets, self.idx_offsets, self.indices, self.values,
+                                     ptr, self.n_t, len(self.logp_grid), self.theta_grid,
+                                     self.logp_grid, self.species_np, 5040.0 / temperatures,
+                                     np.atleast_1d(np.asarray(log_pressures, float)),
+                                     np.ascontiguousarray(weights, dtype=float),
+                                     len(self.wavelengths))
         return _line_sum(self.offsets, self.idx_offsets, self.indices, self.values, self.n_t, len(self.logp_grid),
                          self.theta_grid, self.logp_grid, self.species_np,
                          5040.0 / np.asarray(temperatures, float), np.asarray(log_pressures, float),
@@ -180,9 +397,11 @@ class LineTables:
 class Opacity:
     """Continuum + line opacity for a given abundance mixture."""
 
-    def __init__(self, tables_dir, abundances, chemistry=None, species=None, lines=None):
+    def __init__(self, tables_dir, abundances, chemistry=None, species=None, lines=None,
+                 table_cache=None):
         self.chemistry = chemistry or Thermochemistry(extend_to=20000.0)
-        self.lines = lines if lines is not None else LineTables(tables_dir, species)
+        self.lines = lines if lines is not None else LineTables(tables_dir, species,
+                                                                cache=table_cache)
         self.wavelengths = self.lines.wavelengths
         self.continuum = Continuum(self.wavelengths)
         self.abundances = dict(abundances)
@@ -190,10 +409,21 @@ class Opacity:
 
     def subset(self, stride):
         """A cheaper Opacity on every ``stride``-th sampling point (same mixture)."""
+        # The subset tables are kept: continuation and retry solves with the
+        # same Opacity would otherwise rebuild them for every Atmosphere.
+        key = (stride, getattr(self, "line_scale", 1.0),
+               tuple(sorted(getattr(self, "species_scale", {}).items())))
+        cache = self.__dict__.setdefault("_subsets", {})
+        new = cache.get(key)
+        if new is not None:
+            # start the chemistry warm-start cache afresh, as a new subset would
+            new.__dict__.pop("_gas_cache", None)
+            return new
         keep = np.arange(0, len(self.wavelengths), stride)
         new = Opacity(None, self.abundances, self.chemistry, lines=self.lines.subset(keep))
         new.line_scale = getattr(self, "line_scale", 1.0)
         new.species_scale = dict(getattr(self, "species_scale", {}))
+        cache[key] = new
         return new
 
     def gas(self, temperature, pressure, initial=None):
@@ -218,14 +448,9 @@ class Opacity:
         if gases is None:
             gases = [self.gas(t, p) for t, p in zip(temperatures, pressures)]
         nl = len(self.wavelengths)
-        absorption = np.empty((n, nl))
-        scattering = np.empty((n, nl))
+        absorption, scattering = self.continuum.opacity_layers(temperatures, gases)
         weights = np.zeros((n, len(self.lines.names)))
-        for k, (t, gas) in enumerate(zip(temperatures, gases)):
-            a, s = self.continuum.opacity(t, gas.electron_density, gas.mass_density,
-                                          gas.number_densities, gas.partition_functions)
-            absorption[k] = a
-            scattering[k] = s
+        for k, gas in enumerate(gases):
             nd = gas.number_densities
             for i, name in enumerate(self.lines.names):
                 weights[k, i] = nd.get(name, 0.0) / gas.mass_density
@@ -242,9 +467,7 @@ class Opacity:
 
     def rosseland(self, temperatures, absorption, scattering):
         """Rosseland mean of absorption + scattering (cm²/g)."""
-        out = np.empty(len(temperatures))
-        w = self.weights
-        for k, t in enumerate(temperatures):
-            _, db = planck_lambda(self.wavelengths, t)
-            out[k] = np.sum(w * db) / np.sum(w * db / (absorption[k] + scattering[k]))
-        return out
+        return _rosseland(self.wavelengths, self.weights,
+                          np.atleast_1d(np.asarray(temperatures, dtype=np.float64)),
+                          np.ascontiguousarray(absorption, dtype=np.float64),
+                          np.ascontiguousarray(scattering, dtype=np.float64))

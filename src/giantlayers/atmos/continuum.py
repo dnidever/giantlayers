@@ -195,6 +195,92 @@ def _continuum_sum(rows, comp_idx, comp_w, comp_nw, log_t, zero, any_zero, fakt,
     return total
 
 
+_BLOCK = 256   # wavelengths per cache block in _continuum_layers
+
+
+@njit(cache=True, parallel=True)
+def _continuum_layers(rows, idx, comp_w, comp_nw, log_t, zero, any_zero, fakt, cls,
+                      temps, wavelengths, lambda3, lambda3_rydberg, hrest,
+                      cia_rows, cia_lo, cia_hi, cia_qt, cia_weight, rho,
+                      scat_e, scat_h, scat_h2, scat_he, rayleigh_h, rayleigh_h2, rayleigh_he,
+                      absorption, scattering):
+    """Continuum absorption and scattering of many layers in one pass.
+
+    Per layer and wavelength the arithmetic is that of ``_continuum_sum``
+    followed by ``Continuum._finish``.  The work is split into wavelength
+    blocks, and each block is done for every layer before moving on, so
+    the component rows of a block (shared between layers) are read from
+    memory once instead of once per layer."""
+    n_layer = temps.shape[0]
+    nl = wavelengths.shape[0]
+    ncomp = fakt.shape[1]
+    ncia = cia_lo.shape[1]
+    nblock = (nl + _BLOCK - 1) // _BLOCK
+    for blk in prange(nblock):
+        m0 = blk * _BLOCK
+        m1 = min(nl, m0 + _BLOCK)
+        for layer in range(n_layer):
+            tot = absorption[layer]
+            for m in range(m0, m1):
+                tot[m] = 0.0
+            for c in range(ncomp):
+                f = fakt[layer, c]
+                nw = comp_nw[layer, c]
+                if f == 0.0 or nw == 0:
+                    continue
+                k = cls[c]
+                lt = log_t[c]
+                az = any_zero[c]
+                r0 = rows[idx[layer, c, 0]]
+                r1 = rows[idx[layer, c, 1]]
+                r2 = rows[idx[layer, c, 2]]
+                w0 = comp_w[layer, c, 0]
+                w1 = comp_w[layer, c, 1]
+                w2 = comp_w[layer, c, 2]
+                zc = zero[c]
+                for m in range(m0, m1):
+                    if az and zc[m]:
+                        continue
+                    v = 0.0
+                    v += w0 * r0[m]
+                    if nw > 1:
+                        v += w1 * r1[m]
+                    if nw > 2:
+                        v += w2 * r2[m]
+                    if lt:
+                        v = math.exp(v)
+                    v *= f
+                    if k == 1:
+                        v *= lambda3[m]
+                    elif k == 2:
+                        v /= stim_at(wavelengths[m], temps[layer])
+                    elif k == 3:
+                        v *= lambda3_rydberg[m]
+                    tot[m] += v
+            t = temps[layer]
+            hr = hrest[layer]
+            rh = rho[layer]
+            sc = scattering[layer]
+            for m in range(m0, m1):
+                stim = stim_at(wavelengths[m], t)
+                total = tot[m] + hr * lambda3[m]
+                for i in range(ncia):
+                    wt = cia_weight[layer, i]
+                    if wt > 0:
+                        qt = cia_qt[layer, i]
+                        v = qt * cia_rows[cia_hi[layer, i], m] + (1 - qt) * cia_rows[cia_lo[layer, i], m]
+                        val = math.exp(min(v, 700.0)) if v > -70 else 0.0
+                        total = total + val * wt / rh / stim
+                tot[m] = total * stim
+                sc[m] = (scat_e[layer] + rayleigh_h[m] * 2 * scat_h[layer]
+                         + rayleigh_h2[m] * scat_h2[layer] + rayleigh_he[m] * scat_he[layer])
+
+
+@njit(cache=True, inline="always")
+def stim_at(wavelength, t):
+    return -math.expm1(-HC_K / (wavelength * t))
+
+
 def _axis_weights(x, grid, quadratic):
     """Weights of the grid points for interpolating at the scalar ``x``,
     identical to ``_interp_axis`` with extrapolation on both sides."""
@@ -280,13 +366,8 @@ class Continuum:
             value = np.where(zero, 0.0, value)
         return value
 
-    def opacity(self, temperature, electron_density, density, n, q):
-        """Return (absorption, scattering) in cm²/g.
-
-        ``n`` maps species names (``"H"``, ``"H+"``, ``"H-"``, ``"H2"``, ``"Fe"``,
-        ``"Fe+"``, ``"CO"``...) to number densities in cm⁻³ and ``q`` maps the
-        same names to partition functions.
-        """
+    def _coefficients(self, temperature, electron_density, density, n, q):
+        """DETABS factors of the tabulated components for one layer."""
         t = temperature
         theta = 5040.0 / t
         kt = K_B * t
@@ -340,25 +421,103 @@ class Continuum:
         fakt[50] = 1e-40 * electron_density * get("Mg+") / rho
         fakt[51] = 1e-40 * electron_density * get("Si+") / rho
         # DETABS sums all first ions except H, He, C, Mg and Si (elements 1, 2, 6, 12, 14).
-        other = sum(v for k, v in n.items() if k.endswith("+") and k.count("+") == 1
-                    and k not in ("H+", "He+", "C+", "Mg+", "Si+"))
+        species = tuple(n)
+        keys = self.__dict__.get("_other_ions")
+        if keys is None or keys[0] != species:
+            keys = self._other_ions = (species, [k for k in n if k.endswith("+") and k.count("+") == 1
+                                                 and k not in ("H+", "He+", "C+", "Mg+", "Si+")])
+        other = sum(n[k] for k in keys[1])
         fakt[52] = 1e-40 * electron_density * other / rho
 
+        return fakt, hrest, kt, pe, rho, get
+
+    def _cia_pairs(self, t, kt, get):
+        """Products of partial pressures (amagat²) of the CIA pairs, as in DETABS."""
+        amagat = lambda name: get(name) * kt * 273.0 / t * 0.987e-6
+        amagat2 = lambda name: get(name) * kt / t * 2.6945e-4
+        return (amagat("H2")**2, amagat("He") * amagat("H2"),
+                amagat2("H") * amagat2("H2"), amagat2("H") * amagat2("He"))
+
+    def opacity(self, temperature, electron_density, density, n, q):
+        """Return (absorption, scattering) in cm²/g.
+
+        ``n`` maps species names (``"H"``, ``"H+"``, ``"H-"``, ``"H2"``, ``"Fe"``,
+        ``"Fe+"``, ``"CO"``...) to number densities in cm⁻³ and ``q`` maps the
+        same names to partition functions.
+        """
+        t = temperature
+        fakt, hrest, kt, pe, rho, get = self._coefficients(temperature, electron_density, density, n, q)
         stim = -np.expm1(-HC_K / (self.wavelengths * t))
         ncomp = len(self.components)
-        cached = self._weight_cache.get(t)
-        if cached is not None and np.array_equal(cached[0], fakt != 0.0):
-            idx, w, nw = cached[1:]
-        else:
-            idx, w, nw = self._weights(t, fakt)
-            if len(self._weight_cache) > 2048:
-                self._weight_cache.clear()
-            self._weight_cache[t] = (fakt != 0.0, idx, w, nw)
+        idx, w, nw = self._cached_weights(t, fakt)
         total = _continuum_sum(self._rows, idx, w, nw, self._log_t, self._zero, self._any_zero_np,
                                np.ascontiguousarray(fakt[1:ncomp + 1]), self._cls, stim,
                                self.lambda3, self.lambda3_rydberg)
         total = total + hrest * self.lambda3
         return self._finish(total, stim, t, kt, pe, rho, get, q)
+
+    def _cached_weights(self, t, fakt):
+        cached = self._weight_cache.get(t)
+        if cached is not None and np.array_equal(cached[0], fakt != 0.0):
+            return cached[1:]
+        idx, w, nw = self._weights(t, fakt)
+        if len(self._weight_cache) > 2048:
+            self._weight_cache.clear()
+        self._weight_cache[t] = (fakt != 0.0, idx, w, nw)
+        return idx, w, nw
+
+    def opacity_layers(self, temperatures, gases):
+        """(absorption, scattering) arrays (n_layers, nλ) in cm²/g for many layers.
+
+        ``gases`` are the chemical-equilibrium states of the layers (with
+        electron_density, mass_density, number_densities and
+        partition_functions).  Equivalent to calling ``opacity`` per layer,
+        in one compiled pass over the tables."""
+        temperatures = np.asarray(temperatures, float)
+        n_layer = len(temperatures)
+        ncomp = len(self.components)
+        nl = len(self.wavelengths)
+        fakts = np.zeros((n_layer, ncomp))
+        idx = np.zeros((n_layer, ncomp, 3), np.int64)
+        cw = np.zeros((n_layer, ncomp, 3))
+        nw = np.zeros((n_layer, ncomp), np.int64)
+        hrest = np.zeros(n_layer)
+        rho = np.zeros(n_layer)
+        ncia = len(self._cia_rows)
+        cia_lo = np.zeros((n_layer, ncia), np.int64)
+        cia_hi = np.zeros((n_layer, ncia), np.int64)
+        cia_qt = np.zeros((n_layer, ncia))
+        cia_w = np.zeros((n_layer, ncia))
+        scat = np.zeros((4, n_layer))
+        if not hasattr(self, "_cia_stack"):
+            self._cia_start = np.cumsum([0] + [r[0].shape[0] for _, r in self._cia_rows])[:-1]
+            self._cia_stack = np.ascontiguousarray(np.concatenate([r[0] for _, r in self._cia_rows]))
+        for k, (t, gas) in enumerate(zip(temperatures, gases)):
+            n, q = gas.number_densities, gas.partition_functions
+            fakt, hr, kt, pe, rh, get = self._coefficients(t, gas.electron_density,
+                                                          gas.mass_density, n, q)
+            fakts[k] = fakt[1:ncomp + 1]
+            idx[k], cw[k], nw[k] = self._cached_weights(t, fakt)
+            hrest[k] = hr
+            rho[k] = rh
+            for i, ((temps, _), weight) in enumerate(zip(self._cia_rows, self._cia_pairs(t, kt, get))):
+                it = int(np.clip(np.searchsorted(temps, t, side="right") - 1, 0, len(temps) - 2))
+                cia_lo[k, i] = self._cia_start[i] + it
+                cia_hi[k, i] = self._cia_start[i] + it + 1
+                cia_qt[k, i] = (t - temps[it]) / (temps[it + 1] - temps[it])
+                cia_w[k, i] = weight
+            scat[0, k] = 4.8206e-9 * pe / (t * rh)
+            scat[1, k] = get("H") / (rh * q.get("H", 2.0))
+            scat[2, k] = get("H2") / rh
+            scat[3, k] = get("He") / rh
+        absorption = np.empty((n_layer, nl))
+        scattering = np.empty((n_layer, nl))
+        _continuum_layers(self._rows, idx, cw, nw, self._log_t, self._zero, self._any_zero_np,
+                          fakts, self._cls, temperatures, self.wavelengths, self.lambda3,
+                          self.lambda3_rydberg, hrest, self._cia_stack, cia_lo, cia_hi, cia_qt,
+                          cia_w, rho, scat[0], scat[1], scat[2], scat[3], self.rayleigh_h,
+                          self.rayleigh_h2, self.rayleigh_he, absorption, scattering)
+        return absorption, scattering
 
     def _weights(self, t, fakt):
         ncomp = len(self.components)
@@ -386,10 +545,7 @@ class Continuum:
     def _finish(self, total, stim, t, kt, pe, rho, get, q):
         # Collision-induced absorption.  The Borysow tables are in cm⁻¹ amagat⁻²;
         # convert partial pressures (dyn cm⁻²) to amagat as in DETABS.
-        amagat = lambda name: get(name) * kt * 273.0 / t * 0.987e-6
-        amagat2 = lambda name: get(name) * kt / t * 2.6945e-4
-        pairs = (amagat("H2")**2, amagat("He") * amagat("H2"),
-                 amagat2("H") * amagat2("H2"), amagat2("H") * amagat2("He"))
+        pairs = self._cia_pairs(t, kt, get)
         for (temps, rows), weight in zip(self._cia_rows, pairs):
             if weight > 0:
                 total = total + _cia_at(temps, rows, t) * weight / rho / stim
