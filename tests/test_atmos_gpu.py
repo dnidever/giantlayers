@@ -79,4 +79,5 @@ def test_gpu_linearize(spherical, chi_terms):
     out = tr.linearize(*args, gpu=gpu.Backend(min_points=0))
     for name, a, b in zip(("RE", "dRE", "F", "dF"), out, ref):
         assert a.shape == b.shape, name
-        np.testing.assert_allclose(a, b, rtol=1e-9, atol=1e-12 * np.abs(b).max(), err_msg=name)
+        # near-zero entries carry roundoff from much larger terms (summation order, FMA)
+        np.testing.assert_allclose(a, b, rtol=1e-9, atol=1e-9 * np.abs(b).max(), err_msg=name)
