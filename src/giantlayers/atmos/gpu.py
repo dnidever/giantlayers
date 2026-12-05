@@ -91,7 +91,17 @@ def _brackets(grid, x, n):
 
 
 class Backend:
-    """Device copies of the tables and the kernel launches."""
+    """Device copies of the tables and the kernel launches.
+
+    Opacity calls smaller than ``min_points`` (layers × wavelengths), such as
+    the single-layer evaluations of the convection-zone integration, stay on
+    the CPU: a launch that small leaves the device mostly idle."""
+
+    def __init__(self, min_points=200_000):
+        self.min_points = min_points
+
+    def worth(self, n_layers, n_lambda):
+        return n_layers * n_lambda >= self.min_points
 
     # ------------------------------------------------------------- lines
     def _line_state(self, lt):

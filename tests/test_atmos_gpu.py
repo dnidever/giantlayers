@@ -28,7 +28,7 @@ def test_gpu_line_opacity(tmp_path):
     w = np.random.default_rng(1).uniform(0, 1e3, (len(T), len(lt.names)))
     w[1, 2] = 0.0
     ref = lt.opacity(T, lp, w)
-    lt.gpu = gpu.Backend()
+    lt.gpu = gpu.Backend(min_points=0)
     np.testing.assert_allclose(lt.opacity(T, lp, w), ref, rtol=1e-13, atol=0)
 
 
@@ -41,7 +41,7 @@ def test_gpu_continuum():
     T = np.array([2200.0, 4200.0, 11000.0])
     gases = [chem.solve(t, p, ab) for t, p in zip(T, (1e1, 1e4, 1e4))]
     a, s = cont.opacity_layers(T, gases)
-    cont.gpu = gpu.Backend()
+    cont.gpu = gpu.Backend(min_points=0)
     ag, sg = cont.opacity_layers(T, gases)
     np.testing.assert_allclose(ag, a, rtol=1e-13, atol=0)
     np.testing.assert_allclose(sg, s, rtol=1e-13, atol=0)
@@ -54,6 +54,7 @@ def test_gpu_transfer(spherical):
     g = tr.spherical_geometry(r, 4) if spherical else tr.plane_parallel_geometry(np.sort(r[0] - r), 3)
     top = 0.01 * chi[0] / chi[0].max()
     ref = tr.solve(g, chi, eps, B, iterations=2, top_tau=top)
-    out = tr.solve(g, chi, eps, B, iterations=2, top_tau=top, gpu=gpu.Backend())
+    out = tr.solve(g, chi, eps, B, iterations=2, top_tau=top, gpu=gpu.Backend(min_points=0))
     for key in ("J", "H", "q", "f", "h", "H_surface", "J_formal"):
-        np.testing.assert_allclose(out[key], ref[key], rtol=1e-12, atol=0, err_msg=key)
+        # device FMA contraction changes the last bits of the tridiagonal recurrences
+        np.testing.assert_allclose(out[key], ref[key], rtol=1e-9, atol=0, err_msg=key)

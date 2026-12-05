@@ -379,7 +379,7 @@ class LineTables:
         """Line opacity (n_layers, nλ) for weights n_s/ρ (n_layers, n_species)."""
         temperatures = np.atleast_1d(np.asarray(temperatures, float))
         gpu = self.__dict__.get("gpu")
-        if gpu is not None:
+        if gpu is not None and gpu.worth(len(temperatures), len(self.wavelengths)):
             return gpu.lines(self, temperatures, np.atleast_1d(np.asarray(log_pressures, float)),
                              np.ascontiguousarray(weights, dtype=float))
         if len(temperatures) > 1:
