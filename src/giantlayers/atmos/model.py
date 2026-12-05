@@ -89,6 +89,7 @@ class Settings:
     # Under-relaxation of the Eddington factors f and surface factor h
     # carried from one formal solution to the next (1 = none).
     edd_relax: float = 1.0
+    osc_damping: bool = True          # per-layer damping of sign-flipping Newton corrections
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
@@ -292,7 +293,8 @@ class Atmosphere:
         sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
                        top_tau=top_tau)
         a = self.s.edd_relax
-        if a < 1.0 and getattr(self, "_edd_set", False):
+        if a < 1.0 and getattr(self, "_edd_set", False) and self.feddington is not None \
+                and self.hsurf is not None:
             self.feddington = self.feddington + a * (sol["f"] - self.feddington)
             self.hsurf = self.hsurf + a * (sol["h"] - self.hsurf)
         else:
@@ -763,7 +765,8 @@ class Atmosphere:
             self.eddington_ratio = float(np.max((self.grad / self.local_gravity())[1:]))
             self.convection()
             dT = self.correction()
-            dT = self._oscillation_damping(dT)
+            if self.s.osc_damping:
+                dT = self._oscillation_damping(dT)
             if not np.all(np.isfinite(dT)):
                 raise RuntimeError("the temperature correction is non-finite (singular "
                                    "linearization); max g_rad/g = "

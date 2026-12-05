@@ -188,6 +188,7 @@ def compute_model(args):
                  accelerate=getattr(args, "accelerate", False),
                  local_re_tau=getattr(args, "local_re_tau", 0.0),
                  edd_relax=getattr(args, "edd_relax", 1.0),
+                 osc_damping=getattr(args, "osc_damping", True),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
@@ -250,6 +251,7 @@ def compute_model(args):
                  accelerate=getattr(args, "accelerate", False),
                  local_re_tau=getattr(args, "local_re_tau", 0.0),
                  edd_relax=getattr(args, "edd_relax", 1.0),
+                 osc_damping=getattr(args, "osc_damping", True),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
@@ -427,6 +429,8 @@ def main(argv=None):
                    action="store_false",
                    help="by default a spherical model at log g <= 0 whose depth scale collapses is "
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+    m.add_argument("--no-osc-damping", dest="osc_damping", action="store_false",
+                   help="turn off the per-layer damping of sign-flipping Newton corrections")
     m.add_argument("--edd-relax", type=float, default=1.0,
                    help="under-relaxation of the Eddington factors and surface factor between "
                    "iterations (1 = none)")
