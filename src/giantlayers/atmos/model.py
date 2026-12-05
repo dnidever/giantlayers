@@ -95,6 +95,7 @@ class Settings:
     # models fall into a limit cycle.
     chi_jacobian: bool = False
     chi_jacobian_tau: float = 0.0     # apply it only to layers with τ_R below this (0 = all)
+    chi_off_dT: float = 1000.0        # drop the term if the undamped step stays above this (K)
     osc_damping: bool = True          # per-layer damping of sign-flipping Newton corrections
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
@@ -327,11 +328,12 @@ class Atmosphere:
                                 else ""))
         # χ-response columns only above chi_jacobian_tau (0 = every layer)
         dlnchi_j = dlnchi
-        if self.s.chi_jacobian and self.s.chi_jacobian_tau > 0:
+        chi_on = self.s.chi_jacobian and getattr(self, "_chi_active", True)
+        if chi_on and self.s.chi_jacobian_tau > 0:
             dlnchi_j = np.where((self.tau < self.s.chi_jacobian_tau)[:, None], dlnchi, 0.0)
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical,
-                                      self.s.chi_jacobian, dlnchi_j)
+                                      chi_on, dlnchi_j)
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]
@@ -842,6 +844,14 @@ class Atmosphere:
                     and info["flux_err_all"] < self.s.flux_tol_all):
                 self.converged = True
                 break
+            if (self.s.chi_jacobian and getattr(self, "_chi_active", True) and len(self.history) >= 3
+                    and min(h["max_dT_undamped"] for h in self.history[-3:]) > self.s.chi_off_dT):
+                # the χ term can make the Newton matrix near-singular (seen in a
+                # warm metal-poor model); fall back to the plain Jacobian
+                self._chi_active = False
+                if verbose:
+                    print(f"undamped step > {self.s.chi_off_dT:g} K for 3 iterations; "
+                          "dropping the chi-response Jacobian term", flush=True)
             if (give_up_after is not None and it + 1 >= give_up_after
                     and min(h["max_dT_undamped"] for h in self.history[-3:]) > 100.0):
                 if verbose:
