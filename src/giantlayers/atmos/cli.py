@@ -187,6 +187,7 @@ def compute_model(args):
                  radius_relax=getattr(args, "radius_relax", 0.3),
                  accelerate=getattr(args, "accelerate", False),
                  local_re_tau=getattr(args, "local_re_tau", 0.0),
+                 edd_relax=getattr(args, "edd_relax", 1.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
@@ -216,6 +217,7 @@ def compute_model(args):
     else:
         try:
             atm.iterate(args.iterations, tol_T=args.tolerance,
+                        formal_iterations=getattr(args, "formal_iterations", 2),
                         give_up_after=_give_up(args))
             failed = None
         except RuntimeError as err:
@@ -247,12 +249,14 @@ def compute_model(args):
                  radius_relax=getattr(args, "radius_relax", 0.3),
                  accelerate=getattr(args, "accelerate", False),
                  local_re_tau=getattr(args, "local_re_tau", 0.0),
+                 edd_relax=getattr(args, "edd_relax", 1.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
             retry = Atmosphere(s, op, ab, log_tau=log_tau, temperature=T, chemistry=chem)
             try:
-                retry.iterate(args.iterations, tol_T=args.tolerance)
+                retry.iterate(args.iterations, tol_T=args.tolerance,
+                              formal_iterations=getattr(args, "formal_iterations", 2))
                 retry_failed = None
             except RuntimeError as err:
                 retry_failed = err
@@ -423,6 +427,11 @@ def main(argv=None):
                    action="store_false",
                    help="by default a spherical model at log g <= 0 whose depth scale collapses is "
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+    m.add_argument("--edd-relax", type=float, default=1.0,
+                   help="under-relaxation of the Eddington factors and surface factor between "
+                   "iterations (1 = none)")
+    m.add_argument("--formal-iterations", type=int, default=2,
+                   help="formal-solution iterations per radiation step (default 2)")
     m.add_argument("--local-re-tau", type=float, default=0.0,
                    help="above this Rosseland tau, solve each layer's radiative equilibrium locally "
                    "with J and Pg fixed and the full kappa(T), instead of the coupled Newton step "

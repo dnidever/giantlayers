@@ -86,6 +86,9 @@ class Settings:
     # of the coupled Newton step.  The optically thin top layers barely
     # affect J, and their coupled Newton steps can wander in limit cycles.
     local_re_tau: float = 0.0
+    # Under-relaxation of the Eddington factors f and surface factor h
+    # carried from one formal solution to the next (1 = none).
+    edd_relax: float = 1.0
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
@@ -288,7 +291,13 @@ class Atmosphere:
         top_tau = self.tau[0] * chi[0] / (kr_full[0] * rho[0]) if self.s.top_optical_depth else None
         sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
                        top_tau=top_tau)
-        self.feddington, self.hsurf = sol["f"], sol["h"]
+        a = self.s.edd_relax
+        if a < 1.0 and getattr(self, "_edd_set", False):
+            self.feddington = self.feddington + a * (sol["f"] - self.feddington)
+            self.hsurf = self.hsurf + a * (sol["h"] - self.hsurf)
+        else:
+            self.feddington, self.hsurf = sol["f"], sol["h"]
+        self._edd_set = True
         w = self.op.weights
         dkappa = (res2["absorption"] - absn) / dT[:, None]
         wB = w * B
