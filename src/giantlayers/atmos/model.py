@@ -79,6 +79,13 @@ class Settings:
     # steady factor r (0.5-0.97), its step is extrapolated to dT/(1 - r),
     # capped at max_dlnT.  Applied at most every third iteration.
     accelerate: bool = False
+    # Local radiative-equilibrium solve in the outermost layers (0 = off):
+    # above this Rosseland τ (and above the RE/flux split), each layer's T
+    # is set by solving Σ w κ(T) (J − B(T)) = 0 with J and P_g held fixed,
+    # using the full κ(T) on a small bracket of trial temperatures, instead
+    # of the coupled Newton step.  The optically thin top layers barely
+    # affect J, and their coupled Newton steps can wander in limit cycles.
+    local_re_tau: float = 0.0
     radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
@@ -486,6 +493,11 @@ class Atmosphere:
             A[k, k - 1] = -1.0 / self.T[k - 1]
             b[k] = target * (lnP[k] - lnP[k - 1]) - (lnT[k] - lnT[k - 1])
         dT = self.s.relax * np.linalg.solve(A, b)
+        if self.s.local_re_tau > 0:
+            top = np.flatnonzero(self.tau < self.s.local_re_tau)
+            top = top[top < k0]
+            if len(top):
+                dT[top] = self._local_re_dT(top, dT[top])
         self._raw_dT = dT.copy()
         lim = self.s.max_dlnT * self.T
         if self.s.limiter == "layer":
@@ -667,6 +679,32 @@ class Atmosphere:
         return dT
 
     # --------------------------------------------------------------- driver
+    def _local_re_dT(self, top, newton):
+        """Per-layer root of Σ w κ(T)(J − B(T)) at fixed J and P_g (see Settings.local_re_tau)."""
+        f = np.array([0.94, 0.96, 0.98, 0.99, 1.0, 1.01, 1.02, 1.04, 1.06])
+        T0, P0 = self.T[top], self.Pg[top]
+        TT = (T0[:, None] * f[None, :]).ravel()
+        res = self.op.evaluate(TT, np.repeat(P0, len(f)))
+        lam, w = self.op.wavelengths, self.op.weights
+        kap = res["absorption"].reshape(len(top), len(f), -1)
+        B = np.array([planck_lambda(lam, t)[0] for t in TT]).reshape(kap.shape)
+        J = self.rt["sol"]["J"][top]
+        re = np.sum(w * kap * (J[:, None, :] - B), axis=2)
+        out = newton.copy()
+        self._local_re_used = 0
+        c = len(f) // 2
+        for i in range(len(top)):
+            r = re[i]
+            js = np.flatnonzero(r[:-1] * r[1:] <= 0)
+            if not len(js):
+                continue
+            j = js[np.argmin(np.abs(js + 0.5 - c))]
+            t1, t2 = T0[i] * f[j], T0[i] * f[j + 1]
+            root = t1 if r[j] == r[j + 1] else t1 - r[j] * (t2 - t1) / (r[j + 1] - r[j])
+            out[i] = root - T0[i]
+            self._local_re_used += 1
+        return out
+
     def _accelerate(self, dT):
         """Aitken extrapolation of layers whose corrections shrink geometrically."""
         hist = getattr(self, "_acc_hist", [])

@@ -186,6 +186,7 @@ def compute_model(args):
                  grad_dilution=getattr(args, "grad_dilution", False),
                  radius_relax=getattr(args, "radius_relax", 0.3),
                  accelerate=getattr(args, "accelerate", False),
+                 local_re_tau=getattr(args, "local_re_tau", 0.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
@@ -245,6 +246,7 @@ def compute_model(args):
                  grad_dilution=getattr(args, "grad_dilution", False),
                  radius_relax=getattr(args, "radius_relax", 0.3),
                  accelerate=getattr(args, "accelerate", False),
+                 local_re_tau=getattr(args, "local_re_tau", 0.0),
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                          fconv_threshold=args.fconv_threshold)
             T = np.interp(log_tau, base.log_tau, base.T)
@@ -421,6 +423,10 @@ def main(argv=None):
                    action="store_false",
                    help="by default a spherical model at log g <= 0 whose depth scale collapses is "
                    "recomputed plane-parallel (written as plane-parallel, mass 0); this turns that off")
+    m.add_argument("--local-re-tau", type=float, default=0.0,
+                   help="above this Rosseland tau, solve each layer's radiative equilibrium locally "
+                   "with J and Pg fixed and the full kappa(T), instead of the coupled Newton step "
+                   "(0 = off; try 1e-3)")
     m.add_argument("--accelerate", action="store_true",
                    help="Aitken extrapolation of layers whose corrections shrink geometrically "
                    "(for slowly creeping top layers)")
