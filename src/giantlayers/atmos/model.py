@@ -317,7 +317,7 @@ class Atmosphere:
         # optical depth above the top layer: τ_λ = τ_R χ_λ/χ_R (MARCS-like)
         top_tau = self.tau[0] * chi[0] / (kr_full[0] * rho[0]) if self.s.top_optical_depth else None
         sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
-                       top_tau=top_tau)
+                       top_tau=top_tau, gpu=self.op.__dict__.get("gpu"))
         a = self.s.edd_relax
         if a < 1.0 and getattr(self, "_edd_set", False) and self.feddington is not None \
                 and self.hsurf is not None:
@@ -344,7 +344,7 @@ class Atmosphere:
             dlnchi_j = np.where((self.tau < self.s.chi_jacobian_tau)[:, None], dlnchi, 0.0)
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical,
-                                      chi_on, dlnchi_j)
+                                      chi_on, dlnchi_j, gpu=self.op.__dict__.get("gpu"))
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]

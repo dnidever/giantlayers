@@ -16,7 +16,11 @@ jobs:
       - run: python -m pip install ".[atmos]" pytest
       - run: python -m unittest discover -v
       - name: Opacity-sampling solver tests
-        run: python -m pytest -q tests/test_atmos.py
+        run: python -m pytest -q tests/test_atmos.py tests/test_atmos_kernels.py
+      - name: CUDA kernels in the numba simulator
+        env:
+          NUMBA_ENABLE_CUDASIM: "1"
+        run: python -m pytest -q tests/test_atmos_gpu.py
       - name: Verify installed chemistry and command
         working-directory: /tmp
         run: |

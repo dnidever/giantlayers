@@ -610,7 +610,7 @@ def _linearize_lm(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dp
 
 
 def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanck, J, Hint,
-              dlnchi, weights, spherical, chi_terms=False, dlnchi_j=None):
+              dlnchi, weights, spherical, chi_terms=False, dlnchi_j=None, gpu=None):
     """Response of the energy constraints to temperature changes at each depth.
 
     Holding the Eddington factors, ε and the optical-depth scale of the
@@ -628,8 +628,13 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
       dF  (n-1, n)  ∂F_k/∂T_e
 
     Arrays are depth-major (n, nλ); wavelength-major (nλ, n) copies are
-    also accepted through ``_linearize_lm``.
+    also accepted through ``_linearize_lm``.  ``gpu`` (a gpu.Backend) runs
+    it on a CUDA device.
     """
+    if gpu is not None:
+        return gpu.linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanck,
+                             J, Hint, dlnchi, weights, spherical, bool(chi_terms),
+                             dlnchi_j if chi_terms else None)
     lm = {name: _lm(arr) for name, arr in
           (("chi", chi), ("eps", eps), ("kappa", kappa), ("dkappa", dkappa),
            ("f", feddington), ("B", planck), ("dB", dplanck), ("J", J), ("H", Hint),
@@ -647,8 +652,11 @@ def linearize(radius, chi, eps, kappa, dkappa, feddington, hsurf, planck, dplanc
     return re, dre.T.copy(), f, df.T.copy()
 
 
-def solve(geometry, chi, eps, planck, feddington=None, hsurf=None, iterations=3, top_tau=None):
-    """Iterate formal and moment solutions; return a result dict."""
+def solve(geometry, chi, eps, planck, feddington=None, hsurf=None, iterations=3, top_tau=None,
+          gpu=None):
+    """Iterate formal and moment solutions; return a result dict.
+
+    ``gpu`` (a gpu.Backend) runs the same iteration on a CUDA device."""
     n, nl = chi.shape
     if top_tau is None:
         top_tau = np.zeros(nl)
@@ -656,6 +664,11 @@ def solve(geometry, chi, eps, planck, feddington=None, hsurf=None, iterations=3,
         feddington = np.full((n, nl), 1.0 / 3.0)
     if hsurf is None:
         hsurf = np.full(nl, 0.5)
+    if gpu is not None:
+        return gpu.solve(geometry, np.asarray(chi, dtype=np.float64), np.asarray(eps, dtype=np.float64),
+                         np.asarray(planck, dtype=np.float64), np.asarray(feddington, dtype=np.float64),
+                         np.asarray(hsurf, dtype=np.float64), iterations,
+                         np.asarray(top_tau, dtype=np.float64))
     g = geometry
     J = None
     for it in range(iterations):

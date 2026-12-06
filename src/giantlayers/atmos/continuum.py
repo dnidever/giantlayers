@@ -510,6 +510,11 @@ class Continuum:
             scat[1, k] = get("H") / (rh * q.get("H", 2.0))
             scat[2, k] = get("H2") / rh
             scat[3, k] = get("He") / rh
+        layer_args = (idx, cw, nw, fakts, temperatures, hrest, cia_lo, cia_hi, cia_qt, cia_w, rho,
+                      scat[0], scat[1], scat[2], scat[3])
+        gpu = self.__dict__.get("gpu")
+        if gpu is not None and gpu.worth(n_layer, nl):
+            return gpu.continuum(self, *layer_args)
         absorption = np.empty((n_layer, nl))
         scattering = np.empty((n_layer, nl))
         _continuum_layers(self._rows, idx, cw, nw, self._log_t, self._zero, self._any_zero_np,

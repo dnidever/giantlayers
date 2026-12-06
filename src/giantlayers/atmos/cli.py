@@ -181,6 +181,11 @@ def compute_model(args):
             name, factor = item.split("=")
             op.species_scale = {**getattr(op, "species_scale", {}), name: float(factor)}
         _OPACITY_CACHE.update(key=key, op=op)
+    if getattr(args, "gpu", False) and op.__dict__.get("gpu") is None:
+        from . import gpu
+        if not gpu.available():
+            raise SystemExit("--gpu: no usable CUDA device (needs an NVIDIA GPU and numba-cuda)")
+        op.use_gpu(gpu.Backend())
     spherical = args.mass > 0
     s = Settings(teff=args.teff, logg=args.logg, mass=args.mass if spherical else 1.0,
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
@@ -490,6 +495,9 @@ def main(argv=None):
                    "cancels or flips the Planck term (stops top-layer Newton oscillations)")
     m.add_argument("--switch-min-tau", type=float, default=1e-3,
                    help="flux equations are never used above this Rosseland τ")
+    m.add_argument("--gpu", action="store_true",
+                   help="compute the line/continuum opacities and the radiative transfer on a "
+                        "CUDA GPU (needs numba-cuda); results agree with the CPU to roundoff")
     m.add_argument("--table-cache", default=None, metavar="DIR",
                    help="directory for a prepared copy of the line tables: built on first use, "
                         "then memory-mapped (fast start, pages shared by runs on one node); "
