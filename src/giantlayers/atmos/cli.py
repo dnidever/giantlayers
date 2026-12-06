@@ -191,7 +191,8 @@ def compute_model(args):
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                  limiter=args.limiter, deep_start=args.deep_start,
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
-                 re_convective=args.re_convective, re_tol=args.re_tol,
+                 re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson,
+                 anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -207,6 +208,12 @@ def compute_model(args):
                  top_tau=getattr(args, "top_tau", 0.0), top_tol=getattr(args, "top_tol", 20.0),
                  fconv_threshold=args.fconv_threshold)
     log_tau = computation_grid(args.deep_step) if args.deep_step > 0 else _default_grid()
+    top = getattr(args, "log_tau_top", -5.0)
+    if top > -5.0:
+        # a shallower outer boundary for models whose outermost layers have no
+        # static solution (radiation pressure above gravity); the model is
+        # written on its own grid
+        log_tau = log_tau[log_tau >= top - 1e-9]
     start_grid = _start_grid_path(getattr(args, "start_grid", None))
     if start_grid and not args.start:
         from .startgrid import SOLAR_C_MINUS_FE, StartGrid
@@ -257,7 +264,8 @@ def compute_model(args):
                          spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                          limiter=args.limiter, deep_start=args.deep_start,
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
-                 re_convective=args.re_convective, re_tol=args.re_tol,
+                 re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson,
+                 anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -344,7 +352,8 @@ def compute_model(args):
         raise failed
     if args.output is None:
         return atm
-    if not args.native_grid and len(log_tau) != len(_default_grid()):
+    if (not args.native_grid and getattr(args, "log_tau_top", -5.0) <= -5.0
+            and len(log_tau) != len(_default_grid())):
         atm.resample(_default_grid())
     write_marcs(atm, args.output, metallicity=args.metallicity, alpha=args.alpha)
     print(f"wrote {args.output}")
@@ -436,6 +445,16 @@ def main(argv=None):
                    help="convective flux fraction that starts it (with --deep-start convective)")
     m.add_argument("--switch-fconv", type=float, default=2e-2,
                    help="convective flux fraction above which flux equations replace RE")
+    m.add_argument("--log-tau-top", type=float, default=-5.0,
+                   help="outer boundary in log tau_Ross (default -5, the MARCS grid); a shallower "
+                   "top drops the outer grid points and writes the model on its own grid")
+    m.add_argument("--anderson", type=int, default=0,
+                   help="Anderson mixing depth for the radiative-layer Newton iteration, for "
+                   "models stuck in a limit cycle (0 = off; try 3-5)")
+    m.add_argument("--anderson-start-dT", type=float, default=30.0,
+                   help="switch Anderson mixing on once the undamped step is below this (K)")
+    m.add_argument("--anderson-beta", type=float, default=1.0,
+                   help="Anderson mixing parameter (default 1)")
     m.add_argument("--re-tol", type=float, default=0.0,
                    help="also require max |RE residual| in the RE rows below this to converge "
                    "(default 0 = off)")
