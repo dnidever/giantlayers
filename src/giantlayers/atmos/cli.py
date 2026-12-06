@@ -191,7 +191,7 @@ def compute_model(args):
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                  limiter=args.limiter, deep_start=args.deep_start,
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
-                 re_convective=args.re_convective,
+                 re_convective=args.re_convective, re_tol=args.re_tol,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -257,7 +257,7 @@ def compute_model(args):
                          spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                          limiter=args.limiter, deep_start=args.deep_start,
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
-                 re_convective=args.re_convective,
+                 re_convective=args.re_convective, re_tol=args.re_tol,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -436,6 +436,9 @@ def main(argv=None):
                    help="convective flux fraction that starts it (with --deep-start convective)")
     m.add_argument("--switch-fconv", type=float, default=2e-2,
                    help="convective flux fraction above which flux equations replace RE")
+    m.add_argument("--re-tol", type=float, default=0.0,
+                   help="also require max |RE residual| in the RE rows below this to converge "
+                   "(default 0 = off)")
     m.add_argument("--no-re-convective", dest="re_convective", action="store_false",
                    help="leave the convective flux divergence out of the radiative-equilibrium rows")
     m.add_argument("--kappa-limit", type=float, default=0.3,

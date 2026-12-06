@@ -112,6 +112,7 @@ class Settings:
     deep_integration: bool = True     # integrate T and P inward in the convective zone
     relax: float = 1.0                # factor applied to the Newton ΔT
     flux_tol: float = 5e-3            # convergence also needs max |flux error| below this
+    re_tol: float = 0.0               # if > 0, convergence also needs max |RE residual| (RE rows) below this
     flux_tol_all: float = 2e-2        # ... and the total (radiative + convective) flux error at
                                       # every depth with τ ≥ switch_min_tau, including the RE rows
                                       # (MLT blips in the outermost layers are ignored, as in the split)
@@ -356,7 +357,7 @@ class Atmosphere:
         with phase("linearize"):
             RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                           sol["J"], sol["H"], dlnchi, w, self.s.spherical,
-                                          chi_on, dlnchi_j)
+                                          chi_on, dlnchi_j, gpu=self.op.__dict__.get("gpu"))
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]
@@ -487,17 +488,29 @@ class Atmosphere:
             rr = self.radius if self.s.spherical else -self.depth
             r_if = 0.5 * (rr[:-1] + rr[1:])
             rho = rt["rho"]
+            # Ignore convective flux at interfaces above switch_min_tau, as the
+            # RE/flux split does: there MLT gives tiny, intermittent fluxes
+            # (1e-5..1e-3 of the total) whose divergence, divided by the low
+            # density, swamps the radiative terms and props up the top layers
+            # far from radiative equilibrium.
+            use = tau_if >= self.s.switch_min_tau
             for k in range(min(k0, n - 1)):
                 r_up = rr[0] if k == 0 else r_if[k - 1]
                 dr = r_up - r_if[k]
                 if not dr > 0:
                     continue
+                up_ok = k > 0 and use[k - 1]
+                if not (up_ok or use[k]):
+                    continue
                 c = 1.0 / (rho[k] * dr * rt["norm"][k])
-                h_up = Hc[k - 1] if k > 0 else 0.0
-                b[k] += (h_up - Hc[k]) * c
-                if k > 0:
+                h_up = Hc[k - 1] if up_ok else 0.0
+                h_dn = Hc[k] if use[k] else 0.0
+                b[k] += (h_up - h_dn) * c
+                if up_ok:
                     A[k, k - 1] -= cv["dFa"][k - 1] / (4 * math.pi) * c
                     A[k, k] -= cv["dFb"][k - 1] / (4 * math.pi) * c
+                if not use[k]:
+                    continue
                 A[k, k] += cv["dFa"][k] / (4 * math.pi) * c
                 A[k, k + 1] += cv["dFb"][k] / (4 * math.pi) * c
         # energy-balance residual of the RE rows, including the convective
@@ -884,7 +897,8 @@ class Atmosphere:
                 ok_T = info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
             if (ok_T
                     and info["flux_err"] < self.s.flux_tol
-                    and info["flux_err_all"] < self.s.flux_tol_all):
+                    and info["flux_err_all"] < self.s.flux_tol_all
+                    and (self.s.re_tol <= 0 or info["re_err"] < self.s.re_tol)):
                 self.converged = True
                 break
             # iteration 0 from a template is always large; look at 1-3
