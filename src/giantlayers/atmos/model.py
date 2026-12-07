@@ -79,6 +79,9 @@ class Settings:
     # steady factor r (0.5-0.97), its step is extrapolated to dT/(1 - r),
     # capped at max_dlnT.  Applied at most every third iteration.
     accelerate: bool = False
+    geff_min: float = 0.05            # effective gravity g − g_rad is kept ≥ geff_min·g in hydrostatic
+                                      # equilibrium (g_rad capped at (1 − geff_min) g); larger values give a
+                                      # pseudo-static outer atmosphere for super-Eddington layers
     anderson: int = 0                 # Anderson mixing depth for the Newton fixed point (0 = off)
     anderson_start_dT: float = 30.0   # ... switched on once the undamped step is below this (K)
     anderson_beta: float = 1.0        # ... mixing parameter
@@ -202,7 +205,7 @@ class Atmosphere:
             # κ ∝ P^a above the top point gives P0 = (1 + a) τ0 (g − g_rad)/κ0.
             slope = float(np.clip((lk[2, 0] - lk[0, 0]) / (lf[2] - lf[0]), 0.0, 2.0))
             for _ in range(30):
-                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], 0.05 * g[0]) / math.exp(interp(lk, 0, math.log(p)))
+                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], self.s.geff_min * g[0]) / math.exp(interp(lk, 0, math.log(p)))
                 if abs(pn / p - 1) < 1e-8:
                     p = pn
                     break
@@ -210,10 +213,10 @@ class Atmosphere:
             newP[0] = p
             for k in range(1, n):
                 dt = tau[k] - tau[k - 1]
-                fprev = max(g[k - 1] - grad[k - 1], 0.05 * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
+                fprev = max(g[k - 1] - grad[k - 1], self.s.geff_min * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
                 p = newP[k - 1] + dt * fprev
                 for _ in range(40):
-                    fk = max(g[k] - grad[k], 0.05 * g[k]) / math.exp(interp(lk, k, math.log(p)))
+                    fk = max(g[k] - grad[k], self.s.geff_min * g[k]) / math.exp(interp(lk, k, math.log(p)))
                     pn = newP[k - 1] + 0.5 * dt * (fprev + fk)
                     if abs(pn / p - 1) < 1e-10:
                         p = pn
@@ -613,8 +616,8 @@ class Atmosphere:
         for k in range(kc, n):
             i = k - 1
             tk, pk = T[k], P[k]
-            geff_prev = max(g[i] - self.grad[i], 0.05 * g[i])
-            geff = max(g[k] - self.grad[k], 0.05 * g[k])
+            geff_prev = max(g[i] - self.grad[i], self.s.geff_min * g[i])
+            geff = max(g[k] - self.grad[k], self.s.geff_min * g[k])
             c = self._diff_ratio[i] if hasattr(self, "_diff_ratio") else 1.0
             for _ in range(inner_iterations):
                 kk, rk = kappa_at(tk, pk, k)

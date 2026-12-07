@@ -191,7 +191,7 @@ def compute_model(args):
                  spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                  limiter=args.limiter, deep_start=args.deep_start,
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
-                 re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson,
+                 re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
@@ -264,7 +264,7 @@ def compute_model(args):
                          spherical=spherical, vmic=args.vmic, alpha=args.mlt_alpha,
                          limiter=args.limiter, deep_start=args.deep_start,
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
-                 re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson,
+                 re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
@@ -445,6 +445,10 @@ def main(argv=None):
                    help="convective flux fraction that starts it (with --deep-start convective)")
     m.add_argument("--switch-fconv", type=float, default=2e-2,
                    help="convective flux fraction above which flux equations replace RE")
+    m.add_argument("--geff-min", type=float, default=0.05,
+                   help="keep the effective gravity g - g_rad at least this fraction of g in "
+                   "hydrostatic equilibrium, i.e. cap g_rad at (1 - GEFF_MIN) g (default 0.05; "
+                   "e.g. 0.3-0.5 for super-Eddington outer layers)")
     m.add_argument("--log-tau-top", type=float, default=-5.0,
                    help="outer boundary in log tau_Ross (default -5, the MARCS grid); a shallower "
                    "top drops the outer grid points and writes the model on its own grid")
