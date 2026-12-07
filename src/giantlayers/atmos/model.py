@@ -79,6 +79,14 @@ class Settings:
     # steady factor r (0.5-0.97), its step is extrapolated to dT/(1 - r),
     # capped at max_dlnT.  Applied at most every third iteration.
     accelerate: bool = False
+    geff_min: float = 0.5             # effective gravity g − g_rad is kept ≥ geff_min·g in hydrostatic
+                                      # equilibrium (g_rad capped at (1 − geff_min) g); larger values give a
+                                      # pseudo-static outer atmosphere for super-Eddington layers
+                                      # (0.5: binds only where g_rad > 0.5 g, i.e. log τ ≲ −2.5 in
+                                      # the coolest metal/carbon-rich giants; ≤ 15 K there)
+    anderson: int = 0                 # Anderson mixing depth for the Newton fixed point (0 = off)
+    anderson_start_dT: float = 30.0   # ... switched on once the undamped step is below this (K)
+    anderson_beta: float = 1.0        # ... mixing parameter
     # Local radiative-equilibrium solve in the outermost layers (0 = off):
     # above this Rosseland τ (and above the RE/flux split), each layer's T
     # is set by solving Σ w κ(T) (J − B(T)) = 0 with J and P_g held fixed,
@@ -199,7 +207,7 @@ class Atmosphere:
             # κ ∝ P^a above the top point gives P0 = (1 + a) τ0 (g − g_rad)/κ0.
             slope = float(np.clip((lk[2, 0] - lk[0, 0]) / (lf[2] - lf[0]), 0.0, 2.0))
             for _ in range(30):
-                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], 0.05 * g[0]) / math.exp(interp(lk, 0, math.log(p)))
+                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], self.s.geff_min * g[0]) / math.exp(interp(lk, 0, math.log(p)))
                 if abs(pn / p - 1) < 1e-8:
                     p = pn
                     break
@@ -207,10 +215,10 @@ class Atmosphere:
             newP[0] = p
             for k in range(1, n):
                 dt = tau[k] - tau[k - 1]
-                fprev = max(g[k - 1] - grad[k - 1], 0.05 * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
+                fprev = max(g[k - 1] - grad[k - 1], self.s.geff_min * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
                 p = newP[k - 1] + dt * fprev
                 for _ in range(40):
-                    fk = max(g[k] - grad[k], 0.05 * g[k]) / math.exp(interp(lk, k, math.log(p)))
+                    fk = max(g[k] - grad[k], self.s.geff_min * g[k]) / math.exp(interp(lk, k, math.log(p)))
                     pn = newP[k - 1] + 0.5 * dt * (fprev + fk)
                     if abs(pn / p - 1) < 1e-10:
                         p = pn
@@ -610,8 +618,8 @@ class Atmosphere:
         for k in range(kc, n):
             i = k - 1
             tk, pk = T[k], P[k]
-            geff_prev = max(g[i] - self.grad[i], 0.05 * g[i])
-            geff = max(g[k] - self.grad[k], 0.05 * g[k])
+            geff_prev = max(g[i] - self.grad[i], self.s.geff_min * g[i])
+            geff = max(g[k] - self.grad[k], self.s.geff_min * g[k])
             c = self._diff_ratio[i] if hasattr(self, "_diff_ratio") else 1.0
             for _ in range(inner_iterations):
                 kk, rk = kappa_at(tk, pk, k)
@@ -783,6 +791,42 @@ class Atmosphere:
         self._accelerated = int(np.count_nonzero(ok))
         return ext
 
+    def _anderson(self, dT):
+        """Anderson mixing (type II) of the radiative-layer Newton fixed point.
+
+        Treats the undamped Newton step f(T) as the residual of the map
+        T -> T + f(T) and combines the last ``anderson`` iterates to land on
+        its fixed point.  Aimed at models that settle into a few-K limit cycle
+        in the upper layers, where single Newton steps overshoot and return."""
+        kc = getattr(self, "_kc", len(dT))
+        if kc <= 1:
+            return dT
+        f = np.asarray(self._raw_dT[:kc], dtype=float)
+        x = np.asarray(self.T[:kc], dtype=float)
+        hist = getattr(self, "_and_hist", [])
+        if (float(np.max(np.abs(f))) > self.s.anderson_start_dT
+                or (hist and len(hist[-1][0]) != kc)):
+            self._and_hist = []
+            return dT
+        hist = (hist + [(x.copy(), f.copy())])[-(self.s.anderson + 1):]
+        self._and_hist = hist
+        if len(hist) < 2:
+            return dT
+        X = np.array([h[0] for h in hist]).T
+        F = np.array([h[1] for h in hist]).T
+        dX, dF = np.diff(X, axis=1), np.diff(F, axis=1)
+        gamma, *_ = np.linalg.lstsq(dF, f, rcond=1e-10)
+        b = self.s.anderson_beta
+        step = b * f - (dX + b * dF) @ gamma
+        if not np.all(np.isfinite(step)) or np.max(np.abs(step)) > 3.0 * max(np.max(np.abs(f)), 1.0):
+            self._and_hist = hist[-1:]
+            return dT
+        lim = self.s.max_dlnT * self.T[:kc]
+        out = dT.copy()
+        out[:kc] = np.clip(step, -lim, lim)
+        self._anderson_used = getattr(self, "_anderson_used", 0) + 1
+        return out
+
     def iterate(self, n_iter=20, tol_T=0.5, verbose=True, formal_iterations=2, give_up_after=None):
         """Iterate to convergence.  With ``give_up_after`` the loop stops early
         (``converged`` stays False) once that many iterations have passed and
@@ -814,6 +858,8 @@ class Atmosphere:
                                    f"{self.eddington_ratio:.2f}")
             if self.s.accelerate:
                 dT = self._accelerate(dT)
+            if self.s.anderson > 0:
+                dT = self._anderson(dT)
             self.T = self.T + dT
             self.T = np.maximum(self.T, 1000.0)
             self.hydrostatic()

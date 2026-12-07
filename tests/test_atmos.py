@@ -254,3 +254,24 @@ def test_collapsed_radius_raises_runtime_error():
     ones = np.ones((n, nl))
     with pytest.raises(RuntimeError, match="depth scale collapsed"):
         tr.moment_solution(radius, ones, 0.5 * ones, ones / 3, np.full(nl, 0.5), ones, True)
+
+
+def test_anderson_mixing_breaks_a_limit_cycle():
+    """Anderson mixing finds the fixed point of an overshooting linear map in a few steps."""
+    from types import SimpleNamespace
+    from giantlayers.atmos.model import Atmosphere
+    rng = np.random.default_rng(1)
+    n = 6
+    xstar = 3000.0 + 100.0 * rng.random(n)
+    M = np.diag(1.6 + 0.35 * rng.random(n))      # plain iteration overshoots: x - x* -> (1 - M)(x - x*)
+    atm = Atmosphere.__new__(Atmosphere)
+    atm.s = SimpleNamespace(anderson=4, anderson_start_dT=30.0, anderson_beta=1.0, max_dlnT=0.1)
+    atm._kc = n
+    atm.T = xstar + 5.0 * rng.standard_normal(n)
+    plain = atm.T.copy()
+    for _ in range(12):
+        atm._raw_dT = M @ (xstar - atm.T)
+        atm.T = atm.T + atm._anderson(atm._raw_dT.copy())
+        plain = plain + M @ (xstar - plain)
+    assert np.max(np.abs(atm.T - xstar)) < 1e-6
+    assert np.max(np.abs(plain - xstar)) > 1e-2

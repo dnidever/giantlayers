@@ -250,3 +250,6 @@ Counts accumulate over routes. "Converged" means the applied and undamped steps 
   * Raising all line opacity by 15% changes T(τ_R) by only 1–2 K and P_g by about 3%.
 * **Carbon stars.** These converge, but are about 150 K off MARCS in the upper layers; see above.
 * **Hydrogen lines.** These use a quasi-static approximation. MARCS uses HLINOP-type profiles.
+
+- **Radiative-acceleration cap (default):** in hydrostatic equilibrium g_rad is capped at 0.5 g (`--geff-min 0.5`; before, 0.95 g). In the coolest metal- and carbon-rich giants at log g ≤ 0 the outer layers (log τ ≈ −5…−2.5) reach g_rad/g of 1–4, so no static atmosphere exists and the depth scale collapsed or the iteration stalled. With the cap, 9 of 15 points that failed with every other option (shallower top, 10–15 M☉, Anderson mixing) converge, and they sit within 30–40 K of same-mass neighbours at every depth. Models whose g_rad stays below 0.5 g are unchanged; where the cap binds, converged models change by ≤ 15 K at log τ −4 and ≤ 2 K deeper. The outer layers of capped models are pseudo-static, standing in for a wind. Other opt-in options for hard cases: `--anderson N` (Anderson mixing of the Newton iterates) and `--log-tau-top` (shallower outer boundary).
+
