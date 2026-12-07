@@ -445,10 +445,10 @@ def main(argv=None):
                    help="convective flux fraction that starts it (with --deep-start convective)")
     m.add_argument("--switch-fconv", type=float, default=2e-2,
                    help="convective flux fraction above which flux equations replace RE")
-    m.add_argument("--geff-min", type=float, default=0.05,
+    m.add_argument("--geff-min", type=float, default=0.5,
                    help="keep the effective gravity g - g_rad at least this fraction of g in "
-                   "hydrostatic equilibrium, i.e. cap g_rad at (1 - GEFF_MIN) g (default 0.05; "
-                   "e.g. 0.3-0.5 for super-Eddington outer layers)")
+                   "hydrostatic equilibrium, i.e. cap g_rad at (1 - GEFF_MIN) g (default 0.5; "
+                   "0.05 = the previous 0.95 g cap)")
     m.add_argument("--log-tau-top", type=float, default=-5.0,
                    help="outer boundary in log tau_Ross (default -5, the MARCS grid); a shallower "
                    "top drops the outer grid points and writes the model on its own grid")

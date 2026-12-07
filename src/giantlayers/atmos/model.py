@@ -79,9 +79,11 @@ class Settings:
     # steady factor r (0.5-0.97), its step is extrapolated to dT/(1 - r),
     # capped at max_dlnT.  Applied at most every third iteration.
     accelerate: bool = False
-    geff_min: float = 0.05            # effective gravity g − g_rad is kept ≥ geff_min·g in hydrostatic
+    geff_min: float = 0.5             # effective gravity g − g_rad is kept ≥ geff_min·g in hydrostatic
                                       # equilibrium (g_rad capped at (1 − geff_min) g); larger values give a
                                       # pseudo-static outer atmosphere for super-Eddington layers
+                                      # (0.5: binds only where g_rad > 0.5 g, i.e. log τ ≲ −2.5 in
+                                      # the coolest metal/carbon-rich giants; ≤ 15 K there)
     anderson: int = 0                 # Anderson mixing depth for the Newton fixed point (0 = off)
     anderson_start_dT: float = 30.0   # ... switched on once the undamped step is below this (K)
     anderson_beta: float = 1.0        # ... mixing parameter
