@@ -36,7 +36,7 @@
 \input{authors.tex}
 
 \begin{abstract}
-We present \gl, an open-source Python code that computes one-dimensional, hydrostatic, line-blanketed model atmospheres in local thermodynamic equilibrium (LTE) for cool giant stars. \gl\ follows the physical model of \marcs: opacity sampling at 101{,}505 wavelengths, spherical radiative transfer with variable Eddington factors and coherent scattering, chemical equilibrium with 29 molecules, and mixing-length convection. Line opacity is stored as per-species cross sections and weighted by the equilibrium number densities, so a model can be computed for any abundance mixture without rebuilding opacity tables. The temperature correction is a Newton step on radiative equilibrium and flux constancy, linearized through the inverse moment operator, with the convection zone integrated inward. Step limiters tied to the temperature sensitivity of the molecular opacity, and starting structures interpolated from a grid of converged models, let the solver converge in the cool, low-gravity regime where molecular dissociation makes the iteration stiff. Started from a generic template, all 100 of a set of APOGEE \marcs\ models spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$ converge, in a median of 10 iterations, with a median temperature difference from \marcs\ of 13\,K RMS over $-4\le\ltr\le0$ (maximum 52\,K) and a median gas-pressure difference of $+0.009$\,dex. The response of the structure to changes in [$\alpha$/M] and [C/M] matches that of \marcs\ to a few kelvin. Applied to the 24{,}956 cool ($\teff\le4000$\,K), low-gravity ($\logg\le1.5$) points at which the APOGEE \marcs\ grid has no converged model, \gl\ converges 23{,}670 (94.8\%), 767 of them in plane-parallel geometry after the spherical structure collapsed. Most of the remaining failures are slow drifts of the outermost layers ($\tr<10^{-3}$) in models whose molecular opacity responds steeply to temperature. Carbon-rich atmospheres remain the least certain, owing to differences in the carbon-molecule opacity data.
+We present \gl, an open-source Python code that computes one-dimensional, hydrostatic, line-blanketed model atmospheres in local thermodynamic equilibrium (LTE) for cool giant stars. \gl\ follows the physical model of \marcs: opacity sampling at 101{,}505 wavelengths, spherical radiative transfer with variable Eddington factors and coherent scattering, chemical equilibrium with 29 molecules, and mixing-length convection. Line opacity is stored as per-species cross sections and weighted by the equilibrium number densities, so a model can be computed for any abundance mixture without rebuilding opacity tables. The temperature correction is a Newton step on radiative equilibrium and flux constancy, linearized through the inverse moment operator, with the convection zone integrated inward. Step limiters tied to the temperature sensitivity of the molecular opacity, and starting structures interpolated from a grid of converged models, let the solver converge in the cool, low-gravity regime where molecular dissociation makes the iteration stiff. Started from a generic template, all 100 of a set of APOGEE \marcs\ models spanning $2800\le\teff\le5500$\,K, $0\le\logg\le3$ and $-2.5\le\mh\le+0.5$ converge, in a median of 10 iterations, with a median temperature difference from \marcs\ of 13\,K RMS over $-4\le\ltr\le0$ (maximum 52\,K) and a median gas-pressure difference of $+0.009$\,dex. The response of the structure to changes in [$\alpha$/M] and [C/M] matches that of \marcs\ to a few kelvin. We describe the convergence problems specific to cool giants, including multiple radiative-equilibrium branches, runaway molecular dissociation, limit cycles in the outermost layers, spurious convective heating of those layers, and radiation-pressure collapse of the extended spherical structure, together with the remedy adopted for each. Applied to the 24{,}956 cool ($\teff\le4000$\,K), low-gravity ($\logg\le1.5$) points at which the APOGEE \marcs\ grid has no converged model, \gl\ provides a converged spherical model at \pending{24{,}441 (97.9\%)}, \pending{613} of them at a stellar mass above $1\,M_\odot$. The remaining points are cool, extremely metal- and carbon-rich models at $\logg=-0.5$ for which no static spherical solution was found. Carbon-rich atmospheres remain the least certain, owing to differences in the carbon-molecule opacity data.
 \end{abstract}
 
 \keywords{Stellar atmospheres (1584) --- Model atmospheres (1067) --- Radiative transfer (1335) --- Late-type giant stars (908) --- Red giant stars (1372) --- Computational methods (1965)}
@@ -262,9 +262,7 @@ The iteration needs a starting $T(\tr)$, and in cool giants the choice matters, 
 \subsection{Performance}
 \label{sec:performance}
 
-\todo{Rerun timings with version 0.2, which is about twice as fast and has an optional GPU path.}
-
-The cost is dominated by the opacity evaluation and the formal solutions. The opacity evaluation sums the 52 continuum components in one compiled kernel and reuses the chemical equilibrium from the previous iteration as a starting point. Table~\ref{tab:timing} gives the timings of the validation runs of Section~\ref{sec:marcs}, made with eight threads on AMD EPYC 7H12 nodes. One iteration at full resolution takes a median of 18\,s, and a model started from the template converges in a median of 10 iterations and about 4 minutes. Sampling every second or fourth wavelength cuts the cost per iteration roughly in proportion, at the price of a few kelvin (Section~\ref{sec:sampling}).
+The cost is dominated by the opacity evaluation and the formal solutions. The opacity evaluation sums the 52 continuum components in one compiled kernel and reuses the chemical equilibrium from the previous iteration as a starting point. The formal solutions are computed for blocks of wavelengths at once, the opacity sums for all layers are batched, and line tables already loaded are reused across the continuation and retry solves of a model. An optional GPU backend (CUDA) evaluates the opacity sums, the transfer and the radiative Jacobian on the device, with results identical to the CPU path to within rounding. \todo{Rerun the timings in Table~\ref{tab:timing} with version 0.2, which is about twice as fast on the CPU, and add a GPU row.} Table~\ref{tab:timing} gives the timings of the validation runs of Section~\ref{sec:marcs}, made with eight threads on AMD EPYC 7H12 nodes. One iteration at full resolution takes a median of 18\,s, and a model started from the template converges in a median of 10 iterations and about 4 minutes. Sampling every second or fourth wavelength cuts the cost per iteration roughly in proportion, at the price of a few kelvin (Section~\ref{sec:sampling}).
 
 \begin{deluxetable}{lcccc}
 \tablecaption{Cost of the validation runs (8 threads)\label{tab:timing}}
@@ -278,6 +276,57 @@ Deep step 0.025\,dex & 4 & 26.8 & 7.5 & \nodata \\
 \enddata
 \tablecomments{Medians, with ranges in parentheses. Timings are for AMD EPYC 7H12 nodes; the reference spherical runs of the four test models take 16.5\,s per iteration.}
 \end{deluxetable}
+
+%% ====================================================================
+\section{Convergence in cool giants}
+\label{sec:difficulties}
+
+The solver of Section~\ref{sec:numerics} evolved through calculations of large numbers of cool, low-gravity giants, chiefly the grid of Section~\ref{sec:grid}. Most of its components were added to cure a specific way in which the iteration failed. This section collects those failure modes, how each shows itself, its cause, and the remedy, since the same problems will confront any Newton-type scheme for these atmospheres. Table~\ref{tab:failmodes} summarizes them.
+
+\begin{deluxetable*}{p{0.17\textwidth}p{0.25\textwidth}p{0.23\textwidth}p{0.25\textwidth}}
+\tablecaption{Failure modes of the iteration and their remedies\label{tab:failmodes}}
+\tablehead{\colhead{Failure} & \colhead{Symptom} & \colhead{Cause} & \colhead{Remedy}}
+\startdata
+Hot branch & Converges, but upper layers hundreds of K above \marcs & Two radiative-equilibrium solutions in TiO- or H$_2$O-rich layers; start too hot & Cool templates; interpolated starts (Sect.~\ref{sec:init}) \\
+Dissociation runaway & A layer jumps to a hot shelf near 3500\,K & Opacity of C$_3$, H$_2$O, TiO falls steeply as the molecule dissociates & Opacity-sensitivity limiter (Sect.~\ref{sec:limiters}) \\
+Top-layer sign flip & Steps of $10^3$--$10^4$\,K alternating in sign at $\ltr<-3.4$ & $\partial\kappa/\partial T$ term cancels the Planck term in the Jacobian diagonal & Top-layer safeguard (Sect.~\ref{sec:limiters}) \\
+Flickering split & Step cycles; convergence stalls near $\tr\approx0.01$ & Weak convective layer switching on and off moves the RE/flux split & Split moves only upward; 2\% threshold (Sect.~\ref{sec:correction}) \\
+Deep oscillation & Temperatures below $\tr\approx3$ swing between iterations & Steep $H_{\rm conv}(\nabla)$; lagging diffusion calibration & Inward integration; oscillation damping (Sect.~\ref{sec:deep}) \\
+Top-layer limit cycle & Corrections at $\tr<10^{-3}$ repeat with a period of $\sim$7 iterations & Missing response of $J_\lambda$ to the optical-depth steps & $\chi$-response Jacobian term \\
+Spurious convective heating & Converges, but top layers 20--37\% out of radiative equilibrium & Intermittent MLT flux at $\tr<10^{-3}$ divided by a low density & Convective flux above $\tr=10^{-3}$ left out of the RE rows \\
+Template too hot at low $g$ & Stall around a warm bump in the upper layers & Templates built for higher gravity & Gravity continuation (Sect.~\ref{sec:init}) \\
+Depth-scale collapse & Layers of zero thickness, or extension beyond $3R$ & Coupled $r$ and $\Pg$ updates diverge; $g_{\rm rad}\to g$ & Stronger radius relaxation; $g_{\rm rad}$ cap; higher stellar mass \\
+\enddata
+\end{deluxetable*}
+
+\subsection{Upper-layer branches and molecular runaways}
+
+The first four failure modes in Table~\ref{tab:failmodes} have a common origin: in the upper layers of cool giants the opacity is dominated by molecules whose abundances, and hence opacities, change by large factors over a few hundred kelvin. The radiative-equilibrium temperature then depends steeply and non-monotonically on the temperature itself. Section~\ref{sec:numerics} describes the remedies. Their combined effect is large: started from the 3500\,K template, a 3000\,K, $\logg=0.5$ model converges on the hot branch, 700\,K too hot.
+
+\subsection{The top-layer limit cycle}
+\label{sec:chiterm}
+
+In many cool giants with $\logg\le1.5$, the iteration converged everywhere except in the outermost layers ($\tr<10^{-3}$), where the corrections settled into a cycle that repeated about every seven iterations, never falling below the tolerance. In the full grid run of Section~\ref{sec:grid}, 895 of the 1{,}201 models that still failed after the first retry failed in this way. The cause is the approximation in the Newton step. On the fixed $\tr$ grid, a change in temperature changes the monochromatic opacity $\chi_\lambda$ relative to $\chi_{\rm R}$, and hence the optical-depth steps of the transfer problem, which in turn changes $J_\lambda$. Where the molecular opacity is very sensitive to temperature, this response is comparable to the direct response through $B_\lambda$, and omitting it makes the Newton step overshoot in a systematic way. Adding $\partial J_\lambda/\partial\ln\chi_\lambda$ to the Jacobian for layers with $\tr<10^{-2}$ in giants with $\logg\le1.5$ (Section~\ref{sec:correction}) removed the cycle in all 11 of the test models that showed it, and in a rerun converged 777 of the 895 grid models that had failed by top-layer creep. The term changes the 100 validation models of Section~\ref{sec:marcs} by at most 0.3\,K, except for one point in the top layer of one model (7.9\,K). It is not applied at higher gravity, where it slowed the convergence of some cool, metal-poor dwarfs by a factor of two without benefit. If the term drives the undamped step above 1000\,K in the first iterations, it is dropped for that model.
+
+\subsection{Convective flux in the radiative-equilibrium rows}
+\label{sec:retop}
+
+In the energy-balance equations above the split (Equation~\ref{eq:re}), the divergence of the convective flux appears divided by the density. In the outermost layers ($\ltr\approx-5$ to $-4$) of cool giants, the mixing-length treatment sometimes yields small and intermittent convective fluxes, $10^{-5}$ to $10^{-3}$ of the total, from marginally unstable gradients in layers that are optically thin. Divided by the very low density, their divergence exceeded the radiative terms by three to four orders of magnitude. The iteration still converged, in the sense of Section~\ref{sec:convergence}, but to a structure whose top layers were 20--37\% out of radiative equilibrium. The convergence test did not catch this, because it monitored the temperature corrections and the flux, not the radiative-equilibrium residual. About 12\% of the grid models computed before the fix were affected.
+
+The remedy is to leave the convective flux at interfaces above $\tr=10^{-3}$ out of the radiative-equilibrium rows, as the split already ignores convective blips there. A residual test (option \texttt{--re-tol}) can add the radiative-equilibrium residual to the convergence criteria. Restarted from their previous structures, 9{,}539 of the 10{,}072 affected grid models converged in true radiative equilibrium, with a median residual below $10^{-3}$. The correction cooled the outermost layers by a median of 49\,K at $\ltr=-5$ (10\% of models by more than 144\,K) and changed the structure by less than 10\,K at $\ltr\ge-2$ and less than 4\,K at $\ltr\ge-1$. On the 100 validation models, the median RMS difference from \marcs\ fell from 13.2\,K to 12.9\,K. \todo{Replace with the 0.2 validation rerun.}
+
+\subsection{Collapse of the spherical structure}
+\label{sec:collapse}
+
+At the lowest gravities the most common failure is a collapse of the spherical depth scale: the outer layers extend, the gravity $g(r)$ drops, the pressure falls further, and within a few iterations the layer thicknesses become zero or the atmosphere extends beyond three stellar radii. Two separate mechanisms contribute. The first is numerical: the alternating updates of $r(\tr)$ and $\Pg(\tr)$ overshoot. Restarting such a model with the radius update under-relaxed by 0.1 instead of 0.3 converged 157 of 1{,}051 collapsed models in spherical geometry.
+
+The second is physical. In metal- and carbon-rich giants at 3200--3700\,K and $\logg\le0$, the radiative acceleration in the outer layers approaches or exceeds gravity, and no static solution exists. Two remedies are available. The first is to cap $g_{\rm rad}$ at $0.5\,g$ in the hydrostatic equation (Section~\ref{sec:hse}). This makes the outermost layers pseudo-static, a stand-in for the outflow that a static model cannot describe, and changes converged models by at most 15\,K at $\ltr=-4$ and 2\,K deeper. With the cap, \pending{721} of \pending{730} previously failed grid models converged. The second is to raise the stellar mass. At fixed $\logg$, a larger mass gives a larger radius, $R\propto M^{1/2}$, and a less extended atmosphere relative to it, so the outer layers are less spherically diluted. The grid calculation tries 1, 1.5, 2, 3 and $5\,M_\odot$ in turn and keeps the first that converges (Section~\ref{sec:grid}). Because the outer layers depend on the mass, the mass is recorded in each model. \todo{Quantify how much the outer layers change between 1 and $5\,M_\odot$ from the mass-ladder runs.}
+
+A third option, recomputing the model in plane-parallel geometry, converges most collapsing models but misrepresents the structure of these extended atmospheres: spherical models are 260--380\,K cooler than plane-parallel ones at $\ltr=-4$ in this regime. It remains available as an option but is not used for the grid.
+
+\subsection{Options that did not help}
+
+Several other techniques were tried on the failing models and are available as options, but did not become defaults: Aitken extrapolation of slowly creeping layers, a relaxed convergence test or a local radiative-equilibrium solve for the outermost layers, under-relaxation of the Eddington factors, additional formal solutions per iteration, damping of the whole Newton step, and Anderson mixing of the temperature corrections over several iterations. None of these was needed once the remedies above were in place.
 
 %% ====================================================================
 \section{Opacity verification}
@@ -415,34 +464,36 @@ Figure~\ref{fig:atlas} shows the differences. Over $-4\le\ltr\le0$, the RMS temp
 
 \subsection{The missing models}
 
-The APOGEE \marcs\ grid has \pending{90{,}149} failed points out of \pending{473{,}850}. We attempted all 24{,}956 failed points with $\teff\le4000$\,K and $\logg\le1.5$, the regime of luminous red giants and the one in which \marcs\ fails most often. Each model used the abundances of the corresponding grid point and the default solver options, starting from an interpolated structure where one was available, with gravity continuation if the first attempt failed.
+The APOGEE \marcs\ grid has \pending{90{,}149} failed points out of \pending{473{,}850}. We attempted all 24{,}956 failed points with $\teff\le4000$\,K and $\logg\le1.5$, the regime of luminous red giants and the one in which \marcs\ fails most often. Each model used the abundances of the corresponding grid point, $\xi=2\kms$ and spherical geometry, starting from an interpolated structure where one was available, with gravity continuation if the first attempt failed.
+
+\subsection{Calculation}
+
+The grid was computed in stages, and the failures of each stage motivated several of the remedies of Section~\ref{sec:difficulties}. The first full run, with version 0.1.0, converged 21{,}770 models (87.2\%). Successive retries of the failures added the collapse restart, the $\chi$-response term, the $g_{\rm rad}$ cap and the mass ladder. All models computed before the fix of Section~\ref{sec:retop} with a radiative-equilibrium residual above $10^{-2}$ were then restarted with it. \pending{The final grid uses version 0.2 for all models that changed after the fix.} Table~\ref{tab:stages} lists the stages.
+
+\begin{deluxetable}{lccc}
+\tablecaption{Stages of the grid calculation\label{tab:stages}}
+\tablehead{\colhead{Stage} & \colhead{Attempted} & \colhead{Converged} & \colhead{Core-hours}}
+\startdata
+Full run (0.1.0) & 24{,}956 & 21{,}770 & \pending{--} \\
+Pilot reruns & \pending{--} & 167 & \pending{--} \\
+Collapse restart & 2{,}934 & 1{,}012\tablenotemark{a} & 9{,}413 \\
+$\chi$-response term & 1{,}201 & 888\tablenotemark{a} & 2{,}259 \\
+Radiative-equilibrium fix & 10{,}072 & 9{,}539 & 3{,}828 \\
+$g_{\rm rad}$ cap, mass ladder & 730 & 721 & 3{,}245 \\
+Final pass & \pending{1{,}822} & \pending{--} & \pending{$\sim$4{,}100} \\
+\enddata
+\tablenotetext{a}{Spherical models only. These stages also produced plane-parallel models through the fallback, which were later recomputed in spherical geometry.}
+\tablecomments{\pending{Final numbers from the last pass to be filled in.}}
+\end{deluxetable}
 
 \subsection{Results}
 
-The full run, with version 0.1.0 and the default options, converged 21{,}770 of the 24{,}956 models (87.2\%). Two pilot reruns of failed subsets with intermediate development versions recovered 52 and 115 more. A final retry of the remaining 2{,}934 failures used a later version that adds a restart after a collapse of the spherical depth scale, the plane-parallel fallback at $\logg\le0$ and stronger under-relaxation of the radius update (0.1 instead of 0.3). It converged 1{,}733 of them, 1{,}012 in spherical and 721 in plane-parallel geometry, at a cost of 9{,}413 core-hours on AMD EPYC nodes (Table~\ref{tab:retry}).
-
-In total, 23{,}670 of the 24{,}956 models converged (94.8\%). 767 of these (3.1\% of the attempted points) are plane-parallel models, flagged as such in the output, and the rest are spherical. \todo{Figure: converged fraction per (Teff, log g) cell, and vs [M/H] and [C/M].}
-
-\begin{deluxetable}{lcccc}
-\tablecaption{Final retry of the grid failures\label{tab:retry}}
-\tablehead{\colhead{Earlier failure} & \colhead{Attempted} & \colhead{Spherical} & \colhead{Plane-parallel} & \colhead{Still failing}}
-\startdata
-Upper-layer stall & 1{,}740 & 797 & 234 & 709 \\
-Collapse & 1{,}051 & 157 & 480 & 414 \\
-Deep stall & 109 & 42 & 2 & 65 \\
-Earlier pilot failure & 29 & 11 & 5 & 13 \\
-Chemistry & 5 & 5 & 0 & 0 \\
-Total & 2{,}934 & 1{,}012 & 721 & 1{,}201 \\
-\enddata
-\tablecomments{Rows classify the models by how they failed before the retry. ``Spherical'' and ``Plane-parallel'' give the geometry of the converged retry models.}
-\end{deluxetable}
+\pending{24{,}441} of the 24{,}956 points (\pending{97.9\%}) have a converged spherical model in radiative equilibrium. \pending{23{,}828} of these are at $1\,M_\odot$, the mass of the \marcs\ grid, and \pending{613} needed a higher mass: \pending{287} at $1.5\,M_\odot$, \pending{120} at 2, \pending{133} at 3 and \pending{73} at $5\,M_\odot$. The mass of each model is written in its header. No model in the grid is plane-parallel. \todo{Final counts from the last pass. Figure: converged fraction and mass per (Teff, log g) cell, and vs [M/H] and [C/M].}
 
 \subsection{Failures}
 \label{sec:failures}
 
-1{,}286 models (5.2\%) do not converge. They are concentrated at $0\le\logg\le1$ and in metal-rich and carbon-rich mixtures. Of the 1{,}201 that failed the final retry, 895 creep slowly in the outermost layers ($\tr<10^{-3}$): the corrections there stay above the tolerance for 40 iterations while the rest of the atmosphere has converged. In these models the molecular opacity of the top layers responds steeply to temperature, and the step limiters that keep the iteration stable also slow it. A further 34 stall in the upper layers between $\tr=10^{-3}$ and 0.1, and 119 deeper, near or below $\tr=1$.
-
-The remaining 157 collapse under radiation pressure even with the fallback. In the spherical structure, the outer layers extend until the depth scale degenerates. Started from a converged plane-parallel structure, the spherical iteration of such models still drifts away and diverges, which suggests that no static spherical solution exists for them with this physics. The plane-parallel fallback recovers most of these models (480 of the 1{,}051 earlier collapses), but a plane-parallel model of a giant this extended is only an approximation to its structure. \todo{Counts in this section will change: the plane-parallel grid points are being rerun in spherical geometry (with the optical-depth Jacobian term for $\tr<10^{-2}$), and those without a spherical solution will become holes. Rewrite the plane-parallel numbers in the abstract, Section~\ref{sec:grid} and Table~\ref{tab:retry} once that run is done.}
+The \pending{515} points without a model are concentrated at $\logg=-0.5$ and 3200--3700\,K, with extreme compositions, $\mh\ge+0.5$ and $[{\rm C/M}]\ge+0.5$. Most of them collapse under radiation pressure even at $5\,M_\odot$ and with the $g_{\rm rad}$ cap, or stall in the outer layers within 60 iterations. For these stars a static spherical model with the adopted physics probably does not exist, and their atmospheres should be treated as dynamic. \todo{Final breakdown of the remaining holes.}
 
 %% ====================================================================
 \section{Limitations}
@@ -454,6 +505,8 @@ A converged \gl\ model is a numerical solution of the stated equations for the s
 
 \textit{Carbon stars.} A 3500\,K, $\logg=1$ model with $\mathrm{C/O}=1.7$ converges, but it is 144\,K RMS from \marcs\ over $-4\le\ltr\le0$ and up to 360\,K warmer, against 6\,K RMS for the same model with [C/M]$=+0.25$ ($\mathrm{C/O}=0.98$). On the \marcs\ structure our $\kR$ is 1.3--3 times that of \marcs\ in the upper layers, mostly from C$_2$, C$_2$H$_2$ and C$_3$, which points to the carbon-molecule data (ExoMol versus the lists used by \marcs, \citealt{Gustafsson2008}) and possibly the polyatomic chemistry. Carbon-star models should be regarded as approximate.
 
+\textit{Pseudo-static outer layers and stellar mass.} In models where the $g_{\rm rad}$ cap of Section~\ref{sec:collapse} binds, the outermost layers do not satisfy hydrostatic equilibrium with the full radiative acceleration and stand in for an outflow. Grid models that needed a mass above $1\,M_\odot$ are self-consistent for that mass, but differ in their outer layers from what a $1\,M_\odot$ model would be, if one existed.
+
 \textit{Hydrogen lines.} Hydrogen lines use a quasi-static approximation rather than full Stark profiles \citep{Vidal1973,Stehle1999}. They matter mainly in the deep layers of warm models.
 
 \textit{Physics not included.} The models are static and dust-free, in LTE, with mixing-length convection and no turbulent pressure. Dust formation, pulsation, shocks and winds, departures from LTE, and three-dimensional convective inhomogeneities all affect the coolest and most luminous giants and require additional physics.
@@ -462,7 +515,7 @@ A converged \gl\ model is a numerical solution of the stated equations for the s
 \section{Summary}
 \label{sec:summary}
 
-\gl\ is an open-source Python code that computes spherical, line-blanketed, LTE model atmospheres for cool giants, following the physical model of \marcs. Opacity sampling with species-by-species cross-section tables lets it compute any abundance mixture from one set of tables. A Newton temperature correction with opacity-aware step control, together with starting structures interpolated from a grid of converged models, lets it converge in the stiff, molecule-dominated regime of cool, low-gravity giants. \gl\ reproduces 100 APOGEE \marcs\ models to a median of 13\,K RMS in temperature and 0.009\,dex in gas pressure, and converges 95\% of the cool, low-gravity points at which the APOGEE \marcs\ grid has no model. Future work will extend the treatment to dust formation and to three-dimensional models of cool giant atmospheres.
+\gl\ is an open-source Python code that computes spherical, line-blanketed, LTE model atmospheres for cool giants, following the physical model of \marcs. Opacity sampling with species-by-species cross-section tables lets it compute any abundance mixture from one set of tables. A Newton temperature correction with opacity-aware step control, together with starting structures interpolated from a grid of converged models, lets it converge in the stiff, molecule-dominated regime of cool, low-gravity giants. \gl\ reproduces 100 APOGEE \marcs\ models to a median of 13\,K RMS in temperature and 0.009\,dex in gas pressure, and provides spherical models in radiative equilibrium for \pending{98\%} of the cool, low-gravity points at which the APOGEE \marcs\ grid has no model. We have described the failure modes of the iteration in this regime and the remedies for each: a Jacobian term for the response of the optical-depth scale, the exclusion of spurious convective flux from the energy balance of the outermost layers, a cap on the radiative acceleration, and a higher stellar mass where the spherical structure otherwise collapses. Future work will extend the treatment to dust formation and to three-dimensional models of cool giant atmospheres.
 
 \begin{acknowledgments}
 \todo{Acknowledgments, funding, computing (MSU Tempest cluster).}
