@@ -219,10 +219,16 @@ def compute_model(args):
         from .startgrid import SOLAR_C_MINUS_FE, StartGrid
         cm = (ab.get("C", 8.39) - ab.get("Fe", 7.45)) - SOLAR_C_MINUS_FE
         mh, am = _composition(args, ab)
-        T, dist = StartGrid(start_grid).start_temperature(log_tau, args.teff, args.logg,
-                                                          mh, am, cm)
-        print(f"start interpolated from {start_grid} (nearest model at distance {dist:.2f})",
-              flush=True)
+        from .emulator import Emulator, is_emulator
+        if is_emulator(start_grid):
+            T, dist = Emulator(start_grid).start_temperature(log_tau, args.teff, args.logg,
+                                                             mh, am, cm)
+            print(f"start from the emulator {start_grid}", flush=True)
+        else:
+            T, dist = StartGrid(start_grid).start_temperature(log_tau, args.teff, args.logg,
+                                                              mh, am, cm)
+            print(f"start interpolated from {start_grid} (nearest model at distance {dist:.2f})",
+                  flush=True)
     elif args.start:
         from ..marcs_writer import read_document
         m = read_document(args.start)
@@ -531,7 +537,8 @@ def main(argv=None):
     m.add_argument("--start-grid", default="auto",
                    help="index (.npz from `startgrid`) of converged models whose interpolated T(τ) "
                    "starts the iteration; 'auto' (default) uses the index shipped with the package "
-                   "if there is one, 'none' starts from the template")
+                   "if there is one, 'none' starts from the template; an emulator file from "
+                   "tools/train_emulator.py is also accepted")
     m.add_argument("--continuation", type=int, default=2,
                    help="if a model fails, converge it at log g + step first (up to this many levels)")
     m.add_argument("--continuation-step", type=float, default=0.5)

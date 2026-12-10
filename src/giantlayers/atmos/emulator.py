@@ -1,0 +1,86 @@
+"""Neural-network emulator of converged temperature structures, for starting guesses.
+
+A small fully connected network maps (T_eff, log g, [M/H], [α/M], [C/M]) to
+T(τ_R)/T_eff on the start-grid log τ_R mesh (-5 to +2 in steps of 0.1).  It is
+trained by ``tools/train_emulator.py`` on converged MARCS and GiantLayers
+models and saved as an ``.npz`` of plain arrays, so evaluating it needs only
+numpy.  It has the same ``start_temperature`` interface as
+:class:`giantlayers.atmos.startgrid.StartGrid`, and ``--start-grid`` accepts
+either kind of file.
+
+Inputs besides the five parameters:
+
+* log10(C/O), and a smooth step in it, so the network can follow the sharp
+  change of the structure at C/O = 1;
+* a source flag (0 = MARCS, 1 = GiantLayers) and a geometry flag
+  (0 = spherical, 1 = plane-parallel).  The training data never have MARCS and
+  GiantLayers models at the same point, so the flags let the network learn the
+  difference between the codes as a smooth function instead of a seam along
+  every MARCS hole.  Starting guesses are always evaluated as GiantLayers,
+  spherical.
+"""
+
+import numpy as np
+
+SOLAR_LOG_C_O = 8.39 - 8.66          # MARCS (Grevesse et al. 2007) solar mixture
+
+
+def features(params, source=1.0, plane_parallel=0.0):
+    """Network inputs for an (n, 5) array of (Teff, log g, [M/H], [α/M], [C/M])."""
+    p = np.atleast_2d(np.asarray(params, dtype=float))
+    n = len(p)
+    log_co = p[:, 4] - p[:, 3] + SOLAR_LOG_C_O
+    src = np.broadcast_to(np.asarray(source, dtype=float), (n,))
+    pp = np.broadcast_to(np.asarray(plane_parallel, dtype=float), (n,))
+    return np.column_stack([
+        (np.log10(p[:, 0]) - 3.6) / 0.15,
+        (p[:, 1] - 1.5) / 1.5,
+        (p[:, 2] + 0.75) / 1.0,
+        p[:, 3] / 0.6,
+        p[:, 4] / 0.6,
+        log_co / 0.6,
+        np.tanh(log_co / 0.05),
+        src,
+        pp,
+    ])
+
+
+def _silu(x):
+    return x / (1.0 + np.exp(-x))
+
+
+class Emulator:
+    """Evaluate a network saved by ``tools/train_emulator.py``."""
+
+    def __init__(self, path):
+        d = np.load(path)
+        if "emulator" not in d.files:
+            raise ValueError(f"{path} is not an emulator file")
+        n = int(d["n_layers"])
+        self.weights = [d[f"W{i}"].astype(float) for i in range(n)]
+        self.biases = [d[f"b{i}"].astype(float) for i in range(n)]
+        self.y_mean = d["y_mean"].astype(float)
+        self.y_std = d["y_std"].astype(float)
+        self.log_tau = d["log_tau"].astype(float)
+
+    def ratio(self, params, source=1.0, plane_parallel=0.0):
+        """T/T_eff on ``self.log_tau`` for an (n, 5) parameter array."""
+        x = features(params, source, plane_parallel)
+        for i, (w, b) in enumerate(zip(self.weights, self.biases)):
+            x = x @ w + b
+            if i < len(self.weights) - 1:
+                x = _silu(x)
+        return x * self.y_std + self.y_mean
+
+    def start_temperature(self, log_tau, teff, logg, mh=0.0, am=0.0, cm=0.0, k=None):
+        """T(log_tau) for these parameters; the distance is NaN (no nearest model)."""
+        r = self.ratio([[teff, logg, mh, am, cm]])[0]
+        return teff * np.interp(log_tau, self.log_tau, r), float("nan")
+
+
+def is_emulator(path):
+    try:
+        with np.load(path) as d:
+            return "emulator" in d.files
+    except Exception:
+        return False
