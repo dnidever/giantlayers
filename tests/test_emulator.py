@@ -27,3 +27,15 @@ def test_start_grid_file_is_not_an_emulator(tmp_path):
     path = tmp_path / "grid.npz"
     np.savez(path, params=np.zeros((1, 5)), ratios=np.ones((1, 71)))
     assert not is_emulator(path)
+
+
+def test_default_source(tmp_path):
+    n_in = features([[3500, 1.0, 0.0, 0.0, 0.0]]).shape[1]
+    W0 = np.zeros((n_in, 71)); W0[7] = 1.0          # output = source flag
+    lt = np.round(np.arange(-5.0, 2.0001, 0.1), 2)
+    for src in (0, 1):
+        path = tmp_path / f"emu{src}.npz"
+        np.savez(path, emulator=1, n_layers=1, W0=W0, b0=np.zeros(71), y_mean=np.zeros(71),
+                 y_std=np.ones(71), log_tau=lt, default_source=src)
+        T, _ = Emulator(path).start_temperature(lt, 1000.0, 1.0)
+        assert np.allclose(T, 1000.0 * src)

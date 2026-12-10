@@ -16,8 +16,10 @@ Inputs besides the five parameters:
   (0 = spherical, 1 = plane-parallel).  The training data never have MARCS and
   GiantLayers models at the same point, so the flags let the network learn the
   difference between the codes as a smooth function instead of a seam along
-  every MARCS hole.  Starting guesses are always evaluated as GiantLayers,
-  spherical.
+  every MARCS hole.  Starting guesses are evaluated as spherical and, by
+  default, as GiantLayers; a file saved with ``default_source=0`` evaluates
+  them as MARCS-like instead, which is safer far from any GiantLayers
+  training model.
 """
 
 import numpy as np
@@ -62,6 +64,9 @@ class Emulator:
         self.y_mean = d["y_mean"].astype(float)
         self.y_std = d["y_std"].astype(float)
         self.log_tau = d["log_tau"].astype(float)
+        # source flag used for starting guesses: 1 = GiantLayers (default);
+        # 0 = MARCS-like, for parameters far from any GiantLayers training model
+        self.source = float(d["default_source"]) if "default_source" in d.files else 1.0
 
     def ratio(self, params, source=1.0, plane_parallel=0.0):
         """T/T_eff on ``self.log_tau`` for an (n, 5) parameter array."""
@@ -74,7 +79,7 @@ class Emulator:
 
     def start_temperature(self, log_tau, teff, logg, mh=0.0, am=0.0, cm=0.0, k=None):
         """T(log_tau) for these parameters; the distance is NaN (no nearest model)."""
-        r = self.ratio([[teff, logg, mh, am, cm]])[0]
+        r = self.ratio([[teff, logg, mh, am, cm]], self.source)[0]
         return teff * np.interp(log_tau, self.log_tau, r), float("nan")
 
 
