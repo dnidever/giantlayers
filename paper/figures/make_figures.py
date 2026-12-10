@@ -29,6 +29,9 @@ fig.subplots_adjust(hspace=0.06); save(fig, 'fig_profiles')
 
 # 2. RMS dT over -4..0 vs Teff for the 100 validation models
 V = [r for r in S if r['set'] == 'validation']
+HOLES = {(2800, 0, -2.5), (3000, 0, 0.5), (3000, 0, -2.5), (3600, 0, -2.5), (4500, 0, -2.5), (5000, 0, 0.0), (5000, 0, -2.5), (5500, 0, -2.5)}
+V = [r for r in V if not ((float(r['teff']), float(r['logg']), float(r['mh'])) in HOLES and float(r['am']) == 0 and float(r['cm']) == 0)]   # MARCS grid holes (filled with neighbours)
+assert len(V) == 92
 g = lambda k: np.array([float(r[k]) for r in V])
 T, G, M, A, Cc, rms, deep = g('teff'), g('logg'), g('mh'), g('am'), g('cm'), g('rms_dT_m4_0'), g('rms_dT_0_2')
 x = T + (G - 1.5) * 25
