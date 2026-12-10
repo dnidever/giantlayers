@@ -67,6 +67,10 @@ class Emulator:
         # source flag used for starting guesses: 1 = GiantLayers (default);
         # 0 = MARCS-like, for parameters far from any GiantLayers training model
         self.source = float(d["default_source"]) if "default_source" in d.files else 1.0
+        # optional (Teff, log g) box covered by the GiantLayers training models:
+        # outside it, starts are MARCS-like (source 0) unless default_source is set
+        self.gl_box = (d["gl_box"].astype(float) if "gl_box" in d.files
+                       and "default_source" not in d.files else None)
 
     def ratio(self, params, source=1.0, plane_parallel=0.0):
         """T/T_eff on ``self.log_tau`` for an (n, 5) parameter array."""
@@ -79,7 +83,11 @@ class Emulator:
 
     def start_temperature(self, log_tau, teff, logg, mh=0.0, am=0.0, cm=0.0, k=None):
         """T(log_tau) for these parameters; the distance is NaN (no nearest model)."""
-        r = self.ratio([[teff, logg, mh, am, cm]], self.source)[0]
+        src = self.source
+        if self.gl_box is not None:
+            t0, t1, g0, g1 = self.gl_box
+            src = 1.0 if (t0 <= teff <= t1 and g0 <= logg <= g1) else 0.0
+        r = self.ratio([[teff, logg, mh, am, cm]], src)[0]
         return teff * np.interp(log_tau, self.log_tau, r), float("nan")
 
 

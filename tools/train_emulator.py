@@ -136,6 +136,7 @@ def main():
     print(f"training: {m_tr.sum()} MARCS + {g_tr.sum()} GiantLayers; held-out nodes {sorted(pick)}")
     emu = train(*stack(m_tr, g_tr), a.epochs, a.seed)
     emu["log_tau"] = lt
+    emu["gl_box"] = np.array([Pg[:, 0].min(), Pg[:, 0].max(), Pg[:, 1].min(), Pg[:, 1].max()])
     np.savez(out / "emulator_holdout.npz", **emu)
 
     from giantlayers.atmos.emulator import Emulator
@@ -181,6 +182,7 @@ def main():
         x, y, w = stack(np.ones(len(Pm), bool), np.ones(len(Pg), bool))
         emu = train(x, y, w, a.epochs, a.seed)
         emu["log_tau"] = lt
+        emu["gl_box"] = np.array([Pg[:, 0].min(), Pg[:, 0].max(), Pg[:, 1].min(), Pg[:, 1].max()])
         np.savez(out / "emulator.npz", **emu)
 
 

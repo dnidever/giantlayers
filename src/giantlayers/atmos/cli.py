@@ -122,8 +122,11 @@ def _start_grid_path(value):
         return None
     if str(value).lower() == "auto":
         from importlib.resources import files
-        packaged = files("giantlayers.data") / "atmos_startgrid.npz"
-        return str(packaged) if packaged.is_file() else None
+        for name in ("atmos_emulator.npz", "atmos_startgrid.npz"):
+            packaged = files("giantlayers.data") / name
+            if packaged.is_file():
+                return str(packaged)
+        return None
     return value
 
 
@@ -536,9 +539,9 @@ def main(argv=None):
                         "default $GIANTLAYERS_TABLE_CACHE, else none")
     m.add_argument("--start-grid", default="auto",
                    help="index (.npz from `startgrid`) of converged models whose interpolated T(τ) "
-                   "starts the iteration; 'auto' (default) uses the index shipped with the package "
-                   "if there is one, 'none' starts from the template; an emulator file from "
-                   "tools/train_emulator.py is also accepted")
+                   "starts the iteration, or an emulator file from tools/train_emulator.py; "
+                   "'auto' (default) uses the packaged emulator, else the packaged index, if "
+                   "there is one; 'none' starts from the template")
     m.add_argument("--continuation", type=int, default=2,
                    help="if a model fails, converge it at log g + step first (up to this many levels)")
     m.add_argument("--continuation-step", type=float, default=0.5)
