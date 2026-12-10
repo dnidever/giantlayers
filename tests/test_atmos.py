@@ -162,7 +162,8 @@ def test_start_grid_path_resolution():
     assert _start_grid_path(None) is None
     assert _start_grid_path("idx.npz") == "idx.npz"
     auto = _start_grid_path("auto")
-    assert auto is None or auto.endswith("atmos_startgrid.npz")
+    # the packaged emulator is preferred; the start-grid index is the fallback
+    assert auto is None or auto.endswith(("atmos_emulator.npz", "atmos_startgrid.npz"))
 
 
 def test_start_grid_composition_from_mixture():
