@@ -61,8 +61,8 @@ class Emulator:
 
     def __init__(self, path):
         d = np.load(path)
-        if "emulator" not in d.files:
-            raise ValueError(f"{path} is not an emulator file")
+        if "emulator" not in d.files or "emulator_full" in d.files:
+            raise ValueError(f"{path} is not a start-guess emulator file")
         n = int(d["n_layers"])
         self.weights = [d[f"W{i}"].astype(float) for i in range(n)]
         self.biases = [d[f"b{i}"].astype(float) for i in range(n)]
@@ -125,6 +125,7 @@ def in_footprint(mask, teff, logg, tol=1e-3):
 def is_emulator(path):
     try:
         with np.load(path) as d:
-            return "emulator" in d.files
+            # a full-atmosphere emulator (giantlayers.atmos.fullemu) is not a start guess
+            return "emulator" in d.files and "emulator_full" not in d.files
     except Exception:
         return False
