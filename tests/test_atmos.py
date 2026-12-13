@@ -162,7 +162,8 @@ def test_start_grid_path_resolution():
     assert _start_grid_path(None) is None
     assert _start_grid_path("idx.npz") == "idx.npz"
     auto = _start_grid_path("auto")
-    assert auto is None or auto.endswith("atmos_startgrid.npz")
+    # the packaged emulator is preferred; the start-grid index is the fallback
+    assert auto is None or auto.endswith(("atmos_emulator.npz", "atmos_startgrid.npz"))
 
 
 def test_start_grid_composition_from_mixture():
@@ -186,3 +187,92 @@ def test_chemistry_c_over_o_near_unity():
     ab["C"] = ab["O"] - 0.02
     state = ch.solve(1337.0, 0.05, ab)
     assert state.number_densities["CO"] > 0
+
+
+def test_start_grid_ties_included():
+    import numpy as np
+    from giantlayers.atmos.startgrid import StartGrid, SCALES
+    sg = StartGrid.__new__(StartGrid)
+    sg.params = np.array([[3000 + 100 * i, 0.0, 0.0, 0.0, 0.0] for i in range(-4, 5)], float)
+    idx, d = sg.nearest(3000, 0.0, k=2)
+    # the k-th neighbour (±100 K) ties: both are kept
+    assert sorted(idx.tolist()) == [3, 4, 5]
+    assert np.allclose(sorted(d), [0, 100 / SCALES[0], 100 / SCALES[0]])
+
+
+def test_aitken_acceleration_of_creeping_layers():
+    import numpy as np
+    from giantlayers.atmos.model import Atmosphere, Settings
+    atm = Atmosphere.__new__(Atmosphere)
+    atm.s = Settings(teff=3500, logg=0.0, accelerate=True)
+    atm.T = np.full(4, 2000.0)
+    atm._kc = 3
+    out = None
+    # layers 0-1 shrink by r = 0.9; layer 2 flips sign; layer 3 is below kc
+    for d, flip in ((10.0, 1), (9.0, -1), (8.1, 1)):
+        out = atm._accelerate(np.array([d, d, flip * d, d]))
+    # layers 0 and 1 creep geometrically: step extrapolated to 8.1/(1-0.9) = 81 K
+    assert np.allclose(out[:2], 81.0)
+    assert out[2] == 8.1 and out[3] == 8.1    # unchanged
+
+
+def test_linearize_chi_terms_match_finite_differences():
+    import numpy as np
+    from giantlayers.atmos import transfer as tr
+    rng = np.random.default_rng(1)
+    n, nl = 20, 3
+    tau = np.logspace(-4, 2, n)
+    chi = rng.uniform(0.5, 2, nl)[None, :] * (1 + 0.3 * rng.random((n, nl)))
+    radius = -np.concatenate([[0], np.cumsum(np.diff(tau) / chi[1:].mean(1))])
+    eps = rng.uniform(0.5, 1, (n, nl))
+    B = np.linspace(1, 5, n)[:, None] * rng.uniform(0.8, 1.2, (n, nl))
+    f = np.full((n, nl), 1 / 3.0)
+    h = np.full(nl, 0.5)
+    J, H, _ = tr.moment_solution(radius, chi, eps, f, h, B, False)
+    w = np.ones(nl)
+    kap = rng.uniform(1, 2, (n, nl))
+    z0 = np.zeros((n, nl))
+    for e in (3, 10, n - 1):
+        dl = np.zeros((n, nl))
+        dl[e] = 1.0
+        _, dRE, _, _ = tr.linearize(radius, chi, eps, kap, z0, f, h, B, z0, J, H, dl, w, False, True, dl)
+        hh = 1e-4
+        cp, cm = chi.copy(), chi.copy()
+        cp[e] *= np.exp(hh)
+        cm[e] *= np.exp(-hh)
+        Jp = tr.moment_solution(radius, cp, eps, f, h, B, False)[0]
+        Jm = tr.moment_solution(radius, cm, eps, f, h, B, False)[0]
+        num = (w * kap * (Jp - Jm) / (2 * hh)).sum(axis=1)
+        assert np.max(np.abs(num - dRE[:, e])) < 1e-3 * np.max(np.abs(num))
+
+
+def test_collapsed_radius_raises_runtime_error():
+    """A zero-thickness layer must raise the CLI-recognized RuntimeError, not a numba error."""
+    import pytest
+    from giantlayers.atmos import transfer as tr
+    n, nl = 6, 4
+    radius = np.array([6.0, 5.0, 4.0, 4.0, 2.0, 1.0])
+    ones = np.ones((n, nl))
+    with pytest.raises(RuntimeError, match="depth scale collapsed"):
+        tr.moment_solution(radius, ones, 0.5 * ones, ones / 3, np.full(nl, 0.5), ones, True)
+
+
+def test_anderson_mixing_breaks_a_limit_cycle():
+    """Anderson mixing finds the fixed point of an overshooting linear map in a few steps."""
+    from types import SimpleNamespace
+    from giantlayers.atmos.model import Atmosphere
+    rng = np.random.default_rng(1)
+    n = 6
+    xstar = 3000.0 + 100.0 * rng.random(n)
+    M = np.diag(1.6 + 0.35 * rng.random(n))      # plain iteration overshoots: x - x* -> (1 - M)(x - x*)
+    atm = Atmosphere.__new__(Atmosphere)
+    atm.s = SimpleNamespace(anderson=4, anderson_start_dT=30.0, anderson_beta=1.0, max_dlnT=0.1)
+    atm._kc = n
+    atm.T = xstar + 5.0 * rng.standard_normal(n)
+    plain = atm.T.copy()
+    for _ in range(12):
+        atm._raw_dT = M @ (xstar - atm.T)
+        atm.T = atm.T + atm._anderson(atm._raw_dT.copy())
+        plain = plain + M @ (xstar - plain)
+    assert np.max(np.abs(atm.T - xstar)) < 1e-6
+    assert np.max(np.abs(plain - xstar)) > 1e-2

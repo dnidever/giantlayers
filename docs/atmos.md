@@ -79,6 +79,30 @@ atm.iterate(30)
 write_marcs(atm, "model.mod")
 ```
 
+## Running many models: speed and GPUs
+
+A 3600 K, log g 1.0 spherical model takes about 110 s on 4 CPU cores.
+Grid models are independent of each other. On a CPU node, more models finish
+per hour when several run side by side with one or two threads each than when
+one model at a time uses every core. On 4 cores, four one-thread runs side by
+side gave 1.35 times the throughput of four-thread runs one after another, with
+identical models. Set the thread count with `NUMBA_NUM_THREADS`.
+
+`--table-cache DIR` (or `$GIANTLAYERS_TABLE_CACHE`) writes a prepared copy of
+the line tables on the first run. Later runs memory-map it, so loading the
+tables takes about 0.01 s instead of about 9 s. Runs on the same node then
+share one copy of the 1.4 GB of tables instead of each holding its own. The
+cache is rebuilt automatically when the table files change.
+
+`--gpu` computes the line and continuum opacity sums, the radiative
+transfer and its linearization (the radiative part of the Jacobian) on an
+NVIDIA GPU. It needs numba's CUDA target
+(`pip install "numba-cuda[cu12]"`). The kernels do the same arithmetic as the
+CPU code, so models agree with CPU runs to roundoff. The chemistry,
+convection and hydrostatic bookkeeping stay on the CPU. Check the kernels on a
+GPU node with `python -m pytest tests/test_atmos_gpu.py`; without a GPU, these
+tests run in numba's CUDA simulator when `NUMBA_ENABLE_CUDASIM=1` is set.
+
 ## Comparison with MARCS
 
 These are spherical, 1 M_⊙, solar models with 2 km/s microturbulence, using the MARCS abundances and the MARCS τ_R grid. The iteration started from the MARCS temperatures and was run to convergence (max |ΔT| < 0.5 K). Flux is constant to 0.2%, and radiative equilibrium holds to better than 10⁻⁴.
@@ -177,10 +201,13 @@ Over log τ 0…2 the median RMS is 28 K, from the onset of convection. The per-
 
 ### Solver options
 
-- **Convection in the RE rows (default):** the radiative-equilibrium rows include the convective flux divergence, Σ w κ (J − B) = (1/ρ) dH_conv/dr, and convection moves the RE/flux split up only where it carries more than 2% of the flux (`--switch-fconv 0.02`, never above τ = 10⁻³). Before this, a weak convective layer near τ ≈ 0.01 in metal-poor and carbon-rich cool giants pulled the split up and stalled the iteration. On the 52 models that still failed this converges 32, with the total flux within 0.7% at every depth; all 100 validation models converge, at a cost of +0.6 K in the median RMS against MARCS (largest change 59 K in log τ −4…0). `--no-re-convective --switch-fconv 0.001` restores the old behaviour.
+- **Convection in the RE rows (default):** the radiative-equilibrium rows include the convective flux divergence, Σ w κ (J − B) = (1/ρ) dH_conv/dr, and convection moves the RE/flux split up only where it carries more than 2% of the flux (`--switch-fconv 0.02`, never above τ = 10⁻³). Before this, a weak convective layer near τ ≈ 0.01 in metal-poor and carbon-rich cool giants pulled the split up and stalled the iteration. On the 52 models that still failed this converges 32, with the total flux within 0.7% at every depth; all 100 validation models converge, at a cost of +0.6 K in the median RMS against MARCS (largest change 59 K in log τ −4…0). `--no-re-convective --switch-fconv 0.001` restores the old behaviour. Convective flux at interfaces above τ = 10⁻³ (`--switch-min-tau`) is left out of these rows: there MLT gives tiny, intermittent fluxes (10⁻⁵–10⁻³ of the total) whose divergence, divided by the low density, outweighed the radiative terms by 3–4 orders of magnitude and held the top layers 20–37% out of radiative equilibrium (and up to a few hundred K too warm at log τ ≈ −5) while the model still passed the step-size test. `--re-tol` optionally adds the RE residual to the convergence test.
 - **Convergence test:** max |ΔT| and the undamped step below the tolerance, the flux error below the split under 0.5%, and the total (radiative plus convective) flux error under 2% at every depth with τ ≥ 10⁻³. MLT blips in the outermost layers are ignored, as in the split.
 - **Interpolated start:** `--start-grid INDEX` starts from the inverse-distance-weighted mean T(τ) of the 6 nearest converged models in (T_eff, log g, [M/H], [α/M], [C/M]); build an index with `giantlayers-atmos startgrid MODELS... --output index.npz`. The default `auto` uses the index shipped with the package (21 988 of our converged models: every converged point of the 24 956 low-gravity APOGEE MARCS failures at T_eff ≤ 4000 K, log g ≤ 1.5, plus earlier models out to 8000 K and log g 5.5) (`none` forces the template). Continuation still applies if the interpolated start fails.
 - **Continuation:** if a model fails or stalls from the template, `giantlayers-atmos model` converges the same model at log g + 0.5 (`--continuation`, default 2 levels) and restarts from it. In cool, very low-gravity models the template is too hot in the upper layers, and the iteration can stall around a spurious warm bump. Restarting from a converged neighbour removed most of these stalls, and different starts converged to the same structure within 5 K.
+- **Optical-depth response in the Jacobian (default at log g ≤ 1.5):** heating a layer raises its χ_λ/χ_R, which shifts the optical-depth scale and J in the layers above and below it. Without this term the RE Jacobian under-predicted the upward coupling 3–6× in cool molecular top layers, the Newton step overshot, and the top ~14 layers fell into an exact limit cycle (period 5–7). With the term (for τ_R < 10⁻², `--chi-jacobian-tau`) the Jacobian matches finite differences to ~5%, and 11 of 11 models that had cycled converge spherically in 13–33 iterations. At all depths it made spherical models near-singular around log τ −1, so it is limited to the outer layers; if the undamped step still stays above 1000 K for iterations 1–3 (one warm metal-poor validation model, where the term nearly cancels along one direction), it is dropped for that attempt. It changes the 100 validation models by ≤ 0.3 K (one 7.9 K at log τ −5), but doubles the iterations of three cool metal-poor dwarfs, hence the log g limit. `--no-chi-jacobian` turns it off.
+- **Collapse retry (default):** a spherical model whose depth scale collapses is first retried with stronger under-relaxation of the r(τ) updates (`--collapse-relax 0.1`, against the normal `--radius-relax 0.3`). The collapses are mostly the depth-scale update overshooting in extended models: 0.1 converged 2 of 3 test collapses spherically, and changed the 100 validation models by at most 1.9 K, but costs about 2 extra iterations and slows some log g −0.5 models, so it is used only after a collapse.
+- **Plane-parallel fallback (opt-in, `--plane-parallel-fallback`):** at log g ≤ 0, a spherical model whose depth scale still collapses is recomputed plane-parallel and written as such (mass 0, `p` geometry), so it is easy to pick out. In metal- and carbon-rich cool giants at log g −0.5 the spherical iteration lets the outer layers extend and lose support, even started from a converged structure, while the plane-parallel problem converged in all 7 cases tested (final g_rad/g 0.2–0.8). It is off by default, because plane-parallel and spherical models differ by up to a few hundred K in the upper layers and should not be mixed in one grid without the user choosing it.
 - **Radiation pressure:** g_rad/g is printed every iteration. g_rad > g in an intermediate structure does not by itself mean there is no solution. A collapsed depth scale (zero-thickness layers, or a hydrostatic extension beyond 3 stellar radii) stops the run with an error.
 
 - Warm low-gravity models (T_eff > 4500 K, log g < 1) blend in a 5000 K, log g 0 starting template. Their outer layers are cooler relative to T_eff, and from the 4500 K, log g 2 template, 5000/0.0 settled about 900 K too hot there. The convection-zone integration also damps layers whose change flips sign.
@@ -223,3 +250,6 @@ Counts accumulate over routes. "Converged" means the applied and undamped steps 
   * Raising all line opacity by 15% changes T(τ_R) by only 1–2 K and P_g by about 3%.
 * **Carbon stars.** These converge, but are about 150 K off MARCS in the upper layers; see above.
 * **Hydrogen lines.** These use a quasi-static approximation. MARCS uses HLINOP-type profiles.
+
+- **Radiative-acceleration cap (default):** in hydrostatic equilibrium g_rad is capped at 0.5 g (`--geff-min 0.5`; before, 0.95 g). In the coolest metal- and carbon-rich giants at log g ≤ 0 the outer layers (log τ ≈ −5…−2.5) reach g_rad/g of 1–4, so no static atmosphere exists and the depth scale collapsed or the iteration stalled. With the cap, 9 of 15 points that failed with every other option (shallower top, 10–15 M☉, Anderson mixing) converge, and they sit within 30–40 K of same-mass neighbours at every depth. Models whose g_rad stays below 0.5 g are unchanged; where the cap binds, converged models change by ≤ 15 K at log τ −4 and ≤ 2 K deeper. The outer layers of capped models are pseudo-static, standing in for a wind. Other opt-in options for hard cases: `--anderson N` (Anderson mixing of the Newton iterates) and `--log-tau-top` (shallower outer boundary).
+

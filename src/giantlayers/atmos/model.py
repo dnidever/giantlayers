@@ -22,7 +22,7 @@ import numpy as np
 from ..lte_chemistry import Thermochemistry
 from ..mixing_length import Enthalpy, henyey_flux
 from . import transfer as tr
-from .opacity import Opacity, planck_lambda
+from .opacity import Opacity, planck_lambda, planck_layers
 
 SIGMA = 5.670374419e-5
 C_LIGHT = 2.99792458e10
@@ -68,6 +68,45 @@ class Settings:
     # 1/r² like gravity; holding g_rad fixed while g drops as layers move
     # out drives a runaway extension of the outer layers.
     grad_dilution: bool = False
+    # Relaxed convergence test for the outermost layers (0 = off): layers
+    # with τ_R < top_tau only need |ΔT| and the undamped step below top_tol
+    # (K); the usual tolerance applies everywhere else.  For models whose
+    # top one or two layers creep or oscillate by a few K indefinitely.
+    top_tau: float = 0.0
+    top_tol: float = 20.0
+    # Aitken (geometric-series) extrapolation of slowly creeping layers:
+    # where a layer's last three corrections keep their sign and shrink by a
+    # steady factor r (0.5-0.97), its step is extrapolated to dT/(1 - r),
+    # capped at max_dlnT.  Applied at most every third iteration.
+    accelerate: bool = False
+    geff_min: float = 0.5             # effective gravity g − g_rad is kept ≥ geff_min·g in hydrostatic
+                                      # equilibrium (g_rad capped at (1 − geff_min) g); larger values give a
+                                      # pseudo-static outer atmosphere for super-Eddington layers
+                                      # (0.5: binds only where g_rad > 0.5 g, i.e. log τ ≲ −2.5 in
+                                      # the coolest metal/carbon-rich giants; ≤ 15 K there)
+    anderson: int = 0                 # Anderson mixing depth for the Newton fixed point (0 = off)
+    anderson_start_dT: float = 30.0   # ... switched on once the undamped step is below this (K)
+    anderson_beta: float = 1.0        # ... mixing parameter
+    # Local radiative-equilibrium solve in the outermost layers (0 = off):
+    # above this Rosseland τ (and above the RE/flux split), each layer's T
+    # is set by solving Σ w κ(T) (J − B(T)) = 0 with J and P_g held fixed,
+    # using the full κ(T) on a small bracket of trial temperatures, instead
+    # of the coupled Newton step.  The optically thin top layers barely
+    # affect J, and their coupled Newton steps can wander in limit cycles.
+    local_re_tau: float = 0.0
+    # Under-relaxation of the Eddington factors f and surface factor h
+    # carried from one formal solution to the next (1 = none).
+    edd_relax: float = 1.0
+    # Include the response of J to the optical-depth steps (χ_λ/χ_R per
+    # layer) in the Jacobian; without it the RE rows miss the coupling of a
+    # layer's T to J in the layers above, and the cool top layers of some
+    # models fall into a limit cycle.
+    chi_jacobian: bool = True
+    chi_jacobian_tau: float = 1e-2    # apply it only to layers with τ_R below this (0 = all)
+    chi_jacobian_max_logg: float = 1.5  # and only for log g at or below this (slows cool dwarfs)
+    chi_off_dT: float = 1000.0        # drop the term if the undamped step stays above this (K)
+    osc_damping: bool = True          # per-layer damping of sign-flipping Newton corrections
+    radius_relax: float = 0.3         # under-relaxation of r(τ) updates in spherical models
     dT_fraction: float = 1e-3         # finite-difference step for ∂κ/∂T
     core_rays: int = 12
     top_optical_depth: bool = True
@@ -79,6 +118,7 @@ class Settings:
     deep_integration: bool = True     # integrate T and P inward in the convective zone
     relax: float = 1.0                # factor applied to the Newton ΔT
     flux_tol: float = 5e-3            # convergence also needs max |flux error| below this
+    re_tol: float = 0.0               # if > 0, convergence also needs max |RE residual| (RE rows) below this
     flux_tol_all: float = 2e-2        # ... and the total (radiative + convective) flux error at
                                       # every depth with τ ≥ switch_min_tau, including the RE rows
                                       # (MLT blips in the outermost layers are ignored, as in the split)
@@ -167,7 +207,7 @@ class Atmosphere:
             # κ ∝ P^a above the top point gives P0 = (1 + a) τ0 (g − g_rad)/κ0.
             slope = float(np.clip((lk[2, 0] - lk[0, 0]) / (lf[2] - lf[0]), 0.0, 2.0))
             for _ in range(30):
-                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], 0.05 * g[0]) / math.exp(interp(lk, 0, math.log(p)))
+                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], self.s.geff_min * g[0]) / math.exp(interp(lk, 0, math.log(p)))
                 if abs(pn / p - 1) < 1e-8:
                     p = pn
                     break
@@ -175,10 +215,10 @@ class Atmosphere:
             newP[0] = p
             for k in range(1, n):
                 dt = tau[k] - tau[k - 1]
-                fprev = max(g[k - 1] - grad[k - 1], 0.05 * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
+                fprev = max(g[k - 1] - grad[k - 1], self.s.geff_min * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
                 p = newP[k - 1] + dt * fprev
                 for _ in range(40):
-                    fk = max(g[k] - grad[k], 0.05 * g[k]) / math.exp(interp(lk, k, math.log(p)))
+                    fk = max(g[k] - grad[k], self.s.geff_min * g[k]) / math.exp(interp(lk, k, math.log(p)))
                     pn = newP[k - 1] + 0.5 * dt * (fprev + fk)
                     if abs(pn / p - 1) < 1e-10:
                         p = pn
@@ -210,11 +250,13 @@ class Atmosphere:
             return np.full(len(self.T), self.gravity)
         return self.gravity * (self.radius_ref / self.radius)**2
 
-    def _update_radius(self, kappa, rho, relax=0.3):
+    def _update_radius(self, kappa, rho, relax=None):
         """r(τ) from dr = −dτ/(κρ), anchored at r(τ_R = 1) = R (or z(τ=1) = 0).
 
         In spherical models the new depth scale is mixed with the old one
         (factor relax) to keep the P–r coupling from oscillating."""
+        if relax is None:
+            relax = self.s.radius_relax
         tau = self.tau
         inv = 1.0 / (kappa * rho)
         dz = np.concatenate([[0.0], np.cumsum(0.5 * (inv[1:] + inv[:-1]) * np.diff(tau))])
@@ -235,6 +277,26 @@ class Atmosphere:
             self.radius = None
 
     # ------------------------------------------------------------ transfer
+    def _check_depth_scale(self, radius):
+        """Raise RuntimeError("depth scale collapsed ...") if any layer has zero or negative
+        thickness (the CLI recognizes this message and tries continuation/collapse retry)."""
+        steps = np.diff(radius) if self.s.spherical else np.diff(self.depth)
+        if np.all(np.isfinite(radius)) and (np.all(steps < 0) if self.s.spherical
+                                            else np.all(steps > 0)):
+            return
+        grad = getattr(self, "grad", None)
+        try:
+            edd = float(np.max(grad / self.local_gravity())) if grad is not None else float("nan")
+        except Exception:
+            edd = float("nan")
+        raise RuntimeError("depth scale collapsed (layers with zero or negative thickness); "
+                           f"max g_rad/g = {edd:.2f}" +
+                           (" - radiation pressure exceeds gravity (super-Eddington) in the "
+                            "current structure" if edd >= 1 else "") +
+                           (" - the hydrostatic atmosphere extends beyond 3 stellar radii "
+                            "(effectively unbound)" if getattr(self, "_extension_clipped", False)
+                            else ""))
+
     def radiation(self, formal_iterations=2):
         """Opacities, transfer, derivatives.  Fills self.rt."""
         T, P = self.T, self.Pg
@@ -248,26 +310,31 @@ class Atmosphere:
         chi = (absn + sca) * rho[:, None]
         chi2 = (res2["absorption"] + res2["scattering"]) * res2["density"][:, None]
         eps = absn / (absn + sca)
-        B = np.empty((n, len(lam)))
-        dB = np.empty_like(B)
-        for k in range(n):
-            B[k], dB[k] = planck_lambda(lam, T[k])
+        B, dB = planck_layers(lam, np.asarray(T, dtype=np.float64))
         kr_full = self.op.rosseland(T, absn, sca)
         kr_cheap = self.cheap.rosseland(T, *self._cheap_parts(T, P))
         self.kappa_correction = kr_full / kr_cheap
         # depth scale consistent with the full κ_R
         self._update_radius(kr_full, rho)
+        radius = self.radius if self.s.spherical else -self.depth
+        # check before the transfer kernels, which cannot handle zero-thickness layers
+        self._check_depth_scale(radius)
         if self.s.spherical:
             geom = tr.spherical_geometry(self.radius, self.s.core_rays)
-            radius = self.radius
         else:
             geom = tr.plane_parallel_geometry(self.depth, self.s.n_mu)
-            radius = -self.depth
         # optical depth above the top layer: τ_λ = τ_R χ_λ/χ_R (MARCS-like)
         top_tau = self.tau[0] * chi[0] / (kr_full[0] * rho[0]) if self.s.top_optical_depth else None
         sol = tr.solve(geom, chi, eps, B, self.feddington, self.hsurf, iterations=formal_iterations,
-                       top_tau=top_tau)
-        self.feddington, self.hsurf = sol["f"], sol["h"]
+                       top_tau=top_tau, gpu=self.op.__dict__.get("gpu"))
+        a = self.s.edd_relax
+        if a < 1.0 and getattr(self, "_edd_set", False) and self.feddington is not None \
+                and self.hsurf is not None:
+            self.feddington = self.feddington + a * (sol["f"] - self.feddington)
+            self.hsurf = self.hsurf + a * (sol["h"] - self.hsurf)
+        else:
+            self.feddington, self.hsurf = sol["f"], sol["h"]
+        self._edd_set = True
         w = self.op.weights
         dkappa = (res2["absorption"] - absn) / dT[:, None]
         wB = w * B
@@ -277,18 +344,16 @@ class Atmosphere:
         chiR = kr_full * rho
         chiR2 = self.op.rosseland(T + dT, res2["absorption"], res2["scattering"]) * res2["density"]
         dlnchi = (np.log(chi2) - np.log(chi) - (np.log(chiR2) - np.log(chiR))[:, None]) / dT[:, None]
-        steps = np.diff(radius) if self.s.spherical else np.diff(self.depth)
-        if not np.all(np.isfinite(radius)) or (np.any(steps >= 0) if self.s.spherical else np.any(steps <= 0)):
-            edd = float(np.max(self.grad / self.local_gravity()))
-            raise RuntimeError("depth scale collapsed (layers with zero or negative thickness); "
-                               f"max g_rad/g = {edd:.2f}" +
-                               (" - radiation pressure exceeds gravity (super-Eddington) in the "
-                                "current structure" if edd >= 1 else "") +
-                               (" - the hydrostatic atmosphere extends beyond 3 stellar radii "
-                                "(effectively unbound)" if getattr(self, "_extension_clipped", False)
-                                else ""))
+        self._check_depth_scale(radius)
+        # χ-response columns only above chi_jacobian_tau (0 = every layer)
+        dlnchi_j = dlnchi
+        chi_on = (self.s.chi_jacobian and self.s.logg <= self.s.chi_jacobian_max_logg
+                  and getattr(self, "_chi_active", True))
+        if chi_on and self.s.chi_jacobian_tau > 0:
+            dlnchi_j = np.where((self.tau < self.s.chi_jacobian_tau)[:, None], dlnchi, 0.0)
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
-                                      sol["J"], sol["H"], dlnchi, w, self.s.spherical)
+                                      sol["J"], sol["H"], dlnchi, w, self.s.spherical,
+                                      chi_on, dlnchi_j, gpu=self.op.__dict__.get("gpu"))
         # radiative acceleration and pressure
         Hlay = np.empty_like(sol["J"])
         Hlay[0] = sol["H_surface"]
@@ -406,19 +471,35 @@ class Atmosphere:
             rr = self.radius if self.s.spherical else -self.depth
             r_if = 0.5 * (rr[:-1] + rr[1:])
             rho = rt["rho"]
+            # Ignore convective flux at interfaces above switch_min_tau, as the
+            # RE/flux split does: there MLT gives tiny, intermittent fluxes
+            # (1e-5..1e-3 of the total) whose divergence, divided by the low
+            # density, swamps the radiative terms and props up the top layers
+            # far from radiative equilibrium.
+            use = tau_if >= self.s.switch_min_tau
             for k in range(min(k0, n - 1)):
                 r_up = rr[0] if k == 0 else r_if[k - 1]
                 dr = r_up - r_if[k]
                 if not dr > 0:
                     continue
+                up_ok = k > 0 and use[k - 1]
+                if not (up_ok or use[k]):
+                    continue
                 c = 1.0 / (rho[k] * dr * rt["norm"][k])
-                h_up = Hc[k - 1] if k > 0 else 0.0
-                b[k] += (h_up - Hc[k]) * c
-                if k > 0:
+                h_up = Hc[k - 1] if up_ok else 0.0
+                h_dn = Hc[k] if use[k] else 0.0
+                b[k] += (h_up - h_dn) * c
+                if up_ok:
                     A[k, k - 1] -= cv["dFa"][k - 1] / (4 * math.pi) * c
                     A[k, k] -= cv["dFb"][k - 1] / (4 * math.pi) * c
+                if not use[k]:
+                    continue
                 A[k, k] += cv["dFa"][k] / (4 * math.pi) * c
                 A[k, k + 1] += cv["dFb"][k] / (4 * math.pi) * c
+        # energy-balance residual of the RE rows, including the convective
+        # flux divergence when re_convective is on (diagnostic)
+        re_resid = rt["RE"] / rt["norm"]
+        re_resid[:k0] = -b[:k0]
         for k in range(k0, n):
             i = k - 1
             row = rt["dF"][i].copy()
@@ -472,6 +553,11 @@ class Atmosphere:
             A[k, k - 1] = -1.0 / self.T[k - 1]
             b[k] = target * (lnP[k] - lnP[k - 1]) - (lnT[k] - lnT[k - 1])
         dT = self.s.relax * np.linalg.solve(A, b)
+        if self.s.local_re_tau > 0:
+            top = np.flatnonzero(self.tau < self.s.local_re_tau)
+            top = top[top < k0]
+            if len(top):
+                dT[top] = self._local_re_dT(top, dT[top])
         self._raw_dT = dT.copy()
         lim = self.s.max_dlnT * self.T
         if self.s.limiter == "layer":
@@ -497,7 +583,7 @@ class Atmosphere:
                               / np.maximum(np.abs(self._dlnkap_dlnT), 1e-30))
             klim = np.where(self.tau >= self.s.kappa_limit_min_tau, klim, lim)
             dT = klim * np.tanh(dT / klim)
-        self.last = dict(ferr=ferr, fconv=fconv, k0=k0, re=rt["RE"] / rt["norm"], dT=dT,
+        self.last = dict(ferr=ferr, fconv=fconv, k0=k0, re=re_resid, dT=dT,
                          scale=scale, tau_if=tau_if)
         return dT
 
@@ -532,8 +618,8 @@ class Atmosphere:
         for k in range(kc, n):
             i = k - 1
             tk, pk = T[k], P[k]
-            geff_prev = max(g[i] - self.grad[i], 0.05 * g[i])
-            geff = max(g[k] - self.grad[k], 0.05 * g[k])
+            geff_prev = max(g[i] - self.grad[i], self.s.geff_min * g[i])
+            geff = max(g[k] - self.grad[k], self.s.geff_min * g[k])
             c = self._diff_ratio[i] if hasattr(self, "_diff_ratio") else 1.0
             for _ in range(inner_iterations):
                 kk, rk = kappa_at(tk, pk, k)
@@ -653,6 +739,94 @@ class Atmosphere:
         return dT
 
     # --------------------------------------------------------------- driver
+    def _local_re_dT(self, top, newton):
+        """Per-layer root of Σ w κ(T)(J − B(T)) at fixed J and P_g (see Settings.local_re_tau)."""
+        f = np.array([0.94, 0.96, 0.98, 0.99, 1.0, 1.01, 1.02, 1.04, 1.06])
+        T0, P0 = self.T[top], self.Pg[top]
+        TT = (T0[:, None] * f[None, :]).ravel()
+        res = self.op.evaluate(TT, np.repeat(P0, len(f)))
+        lam, w = self.op.wavelengths, self.op.weights
+        kap = res["absorption"].reshape(len(top), len(f), -1)
+        B = np.array([planck_lambda(lam, t)[0] for t in TT]).reshape(kap.shape)
+        J = self.rt["sol"]["J"][top]
+        re = np.sum(w * kap * (J[:, None, :] - B), axis=2)
+        out = newton.copy()
+        self._local_re_used = 0
+        c = len(f) // 2
+        for i in range(len(top)):
+            r = re[i]
+            js = np.flatnonzero(r[:-1] * r[1:] <= 0)
+            if not len(js):
+                continue
+            j = js[np.argmin(np.abs(js + 0.5 - c))]
+            t1, t2 = T0[i] * f[j], T0[i] * f[j + 1]
+            root = t1 if r[j] == r[j + 1] else t1 - r[j] * (t2 - t1) / (r[j + 1] - r[j])
+            out[i] = root - T0[i]
+            self._local_re_used += 1
+        return out
+
+    def _accelerate(self, dT):
+        """Aitken extrapolation of layers whose corrections shrink geometrically."""
+        hist = getattr(self, "_acc_hist", [])
+        hist = (hist + [dT.copy()])[-3:]
+        self._acc_hist = hist
+        self._acc_wait = getattr(self, "_acc_wait", 0) + 1
+        if len(hist) < 3 or self._acc_wait < 3:
+            return dT
+        d0, d1, d2 = hist
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r1 = d1 / d0
+            r2 = d2 / d1
+        ok = ((r1 > 0.5) & (r1 < 0.97) & (r2 > 0.5) & (r2 < 0.97) & (np.abs(r1 - r2) < 0.1)
+              & (np.abs(d2) > 0.5))
+        kc = getattr(self, "_kc", len(dT))
+        ok[kc:] = False
+        if not np.any(ok):
+            return dT
+        lim = self.s.max_dlnT * self.T
+        ext = dT.copy()
+        ext[ok] = np.clip(dT[ok] / (1.0 - r2[ok]), -lim[ok], lim[ok])
+        self._acc_wait = 0
+        self._acc_hist = []
+        self._accelerated = int(np.count_nonzero(ok))
+        return ext
+
+    def _anderson(self, dT):
+        """Anderson mixing (type II) of the radiative-layer Newton fixed point.
+
+        Treats the undamped Newton step f(T) as the residual of the map
+        T -> T + f(T) and combines the last ``anderson`` iterates to land on
+        its fixed point.  Aimed at models that settle into a few-K limit cycle
+        in the upper layers, where single Newton steps overshoot and return."""
+        kc = getattr(self, "_kc", len(dT))
+        if kc <= 1:
+            return dT
+        f = np.asarray(self._raw_dT[:kc], dtype=float)
+        x = np.asarray(self.T[:kc], dtype=float)
+        hist = getattr(self, "_and_hist", [])
+        if (float(np.max(np.abs(f))) > self.s.anderson_start_dT
+                or (hist and len(hist[-1][0]) != kc)):
+            self._and_hist = []
+            return dT
+        hist = (hist + [(x.copy(), f.copy())])[-(self.s.anderson + 1):]
+        self._and_hist = hist
+        if len(hist) < 2:
+            return dT
+        X = np.array([h[0] for h in hist]).T
+        F = np.array([h[1] for h in hist]).T
+        dX, dF = np.diff(X, axis=1), np.diff(F, axis=1)
+        gamma, *_ = np.linalg.lstsq(dF, f, rcond=1e-10)
+        b = self.s.anderson_beta
+        step = b * f - (dX + b * dF) @ gamma
+        if not np.all(np.isfinite(step)) or np.max(np.abs(step)) > 3.0 * max(np.max(np.abs(f)), 1.0):
+            self._and_hist = hist[-1:]
+            return dT
+        lim = self.s.max_dlnT * self.T[:kc]
+        out = dT.copy()
+        out[:kc] = np.clip(step, -lim, lim)
+        self._anderson_used = getattr(self, "_anderson_used", 0) + 1
+        return out
+
     def iterate(self, n_iter=20, tol_T=0.5, verbose=True, formal_iterations=2, give_up_after=None):
         """Iterate to convergence.  With ``give_up_after`` the loop stops early
         (``converged`` stays False) once that many iterations have passed and
@@ -676,11 +850,16 @@ class Atmosphere:
             self.eddington_ratio = float(np.max((self.grad / self.local_gravity())[1:]))
             self.convection()
             dT = self.correction()
-            dT = self._oscillation_damping(dT)
+            if self.s.osc_damping:
+                dT = self._oscillation_damping(dT)
             if not np.all(np.isfinite(dT)):
                 raise RuntimeError("the temperature correction is non-finite (singular "
                                    "linearization); max g_rad/g = "
                                    f"{self.eddington_ratio:.2f}")
+            if self.s.accelerate:
+                dT = self._accelerate(dT)
+            if self.s.anderson > 0:
+                dT = self._anderson(dT)
             self.T = self.T + dT
             self.T = np.maximum(self.T, 1000.0)
             self.hydrostatic()
@@ -719,12 +898,35 @@ class Atmosphere:
             # Converged only if the undamped Newton step is small too, so
             # that damping cannot make a stalled model look converged.
             # ... and only once the flux is conserved to flux_tol.
-            if (info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
+            if self.s.top_tau > 0:
+                top = self.tau < self.s.top_tau
+                raw = np.zeros_like(dT)
+                raw[:self._kc] = np.abs(self._raw_dT[:self._kc])
+                body_dT = float(np.max(np.abs(dT[~top]), initial=0.0))
+                body_raw = max(float(np.max(raw[~top], initial=0.0)), deep_raw)
+                top_dT = float(np.max(np.maximum(np.abs(dT[top]), raw[top]), initial=0.0))
+                self.top_relaxed = top_dT >= tol_T
+                ok_T = body_dT < tol_T and body_raw < tol_T and top_dT < self.s.top_tol
+            else:
+                ok_T = info["max_dT"] < tol_T and info["max_dT_undamped"] < tol_T
+            if (ok_T
                     and info["flux_err"] < self.s.flux_tol
-                    and info["flux_err_all"] < self.s.flux_tol_all):
+                    and info["flux_err_all"] < self.s.flux_tol_all
+                    and (self.s.re_tol <= 0 or info["re_err"] < self.s.re_tol)):
                 self.converged = True
                 break
-            if (give_up_after is not None and it + 1 >= give_up_after
+            # iteration 0 from a template is always large; look at 1-3
+            if (self.s.chi_jacobian and self.s.logg <= self.s.chi_jacobian_max_logg
+                    and getattr(self, "_chi_active", True) and len(self.history) >= 4
+                    and min(h["max_dT_undamped"] for h in self.history[-3:]) > self.s.chi_off_dT):
+                # the χ term can make the Newton matrix near-singular (seen in a
+                # warm metal-poor model); fall back to the plain Jacobian
+                self._chi_active = False
+                self._giveup_from = it + 1   # restart the stall count
+                if verbose:
+                    print(f"undamped step > {self.s.chi_off_dT:g} K for 3 iterations; "
+                          "dropping the chi-response Jacobian term", flush=True)
+            if (give_up_after is not None and it + 1 - getattr(self, "_giveup_from", 0) >= give_up_after
                     and min(h["max_dT_undamped"] for h in self.history[-3:]) > 100.0):
                 if verbose:
                     print(f"stalled after {it + 1} iterations (undamped step > 100 K)", flush=True)
