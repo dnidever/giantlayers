@@ -20,6 +20,11 @@ Inputs besides the five parameters:
   default, as GiantLayers; a file saved with ``default_source=0`` evaluates
   them as MARCS-like instead, which is safer far from any GiantLayers
   training model.
+
+Which flag a starting guess uses can also depend on (T_eff, log g): a file may
+carry ``gl_mask``, the outline of the GiantLayers training footprint, or the
+older rectangular ``gl_box``.  Inside the footprint the guess is GiantLayers-like
+and outside it MARCS-like.
 """
 
 import numpy as np
@@ -71,6 +76,10 @@ class Emulator:
         # outside it, starts are MARCS-like (source 0) unless default_source is set
         self.gl_box = (d["gl_box"].astype(float) if "gl_box" in d.files
                        and "default_source" not in d.files else None)
+        # optional footprint outline, rows of (Teff, log g min, log g max) sorted
+        # by Teff; takes precedence over gl_box
+        self.gl_mask = (d["gl_mask"].astype(float) if "gl_mask" in d.files
+                        and "default_source" not in d.files else None)
 
     def ratio(self, params, source=1.0, plane_parallel=0.0):
         """T/T_eff on ``self.log_tau`` for an (n, 5) parameter array."""
@@ -81,14 +90,36 @@ class Emulator:
                 x = _silu(x)
         return x * self.y_std + self.y_mean
 
-    def start_temperature(self, log_tau, teff, logg, mh=0.0, am=0.0, cm=0.0, k=None):
-        """T(log_tau) for these parameters; the distance is NaN (no nearest model)."""
-        src = self.source
+    def source_for(self, teff, logg):
+        """Source flag for a starting guess at (teff, logg): 1 GiantLayers, 0 MARCS."""
+        if self.gl_mask is not None:
+            return 1.0 if in_footprint(self.gl_mask, teff, logg) else 0.0
         if self.gl_box is not None:
             t0, t1, g0, g1 = self.gl_box
-            src = 1.0 if (t0 <= teff <= t1 and g0 <= logg <= g1) else 0.0
+            return 1.0 if (t0 <= teff <= t1 and g0 <= logg <= g1) else 0.0
+        return self.source
+
+    def start_temperature(self, log_tau, teff, logg, mh=0.0, am=0.0, cm=0.0, k=None):
+        """T(log_tau) for these parameters; the distance is NaN (no nearest model)."""
+        src = self.source_for(teff, logg)
         r = self.ratio([[teff, logg, mh, am, cm]], src)[0]
         return teff * np.interp(log_tau, self.log_tau, r), float("nan")
+
+
+def in_footprint(mask, teff, logg, tol=1e-3):
+    """Whether (teff, logg) lies inside a footprint outline.
+
+    ``mask`` has rows (Teff, log g min, log g max) sorted by Teff.  Between two
+    rows the log g limits are interpolated linearly in Teff; both edges are
+    inclusive, within ``tol``.  Outside the Teff range of the rows it is False.
+    """
+    mask = np.asarray(mask, dtype=float)
+    t = mask[:, 0]
+    if not (t[0] - tol <= teff <= t[-1] + tol):
+        return False
+    lo = np.interp(teff, t, mask[:, 1])
+    hi = np.interp(teff, t, mask[:, 2])
+    return bool(lo - tol <= logg <= hi + tol)
 
 
 def is_emulator(path):
