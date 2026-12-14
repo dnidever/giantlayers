@@ -79,6 +79,15 @@ class Settings:
     # steady factor r (0.5-0.97), its step is extrapolated to dT/(1 - r),
     # capped at max_dlnT.  Applied at most every third iteration.
     accelerate: bool = False
+    # Modified Newton: once the undamped step of the previous iteration is
+    # below this (K), keep the radiative Jacobian (∂RE/∂T, ∂F/∂T and the
+    # opacity derivatives) of the last full linearization instead of
+    # rebuilding it, for at most jacobian_reuse_max iterations in a row.
+    # The residuals are always fresh, so the fixed point (the converged
+    # model) is the same; a reused iteration skips the second opacity
+    # evaluation and the linearization.  0 = off (rebuild every iteration).
+    jacobian_reuse_dT: float = 0.0
+    jacobian_reuse_max: int = 3
     geff_min: float = 0.5             # effective gravity g − g_rad is kept ≥ geff_min·g in hydrostatic
                                       # equilibrium (g_rad capped at (1 − geff_min) g); larger values give a
                                       # pseudo-static outer atmosphere for super-Eddington layers
@@ -297,18 +306,29 @@ class Atmosphere:
                             "(effectively unbound)" if getattr(self, "_extension_clipped", False)
                             else ""))
 
-    def radiation(self, formal_iterations=2):
-        """Opacities, transfer, derivatives.  Fills self.rt."""
+    def radiation(self, formal_iterations=2, derivatives=True):
+        """Opacities, transfer, derivatives.  Fills self.rt.
+
+        With ``derivatives=False`` the radiative Jacobian (dRE, dF, re_dk
+        and the opacity derivatives) is carried over from the last call that
+        built one (or built, if there is none of the right size); with
+        ``derivatives=None`` it is not needed at all (carried over if
+        possible, else left as None).  RE and F are always those of the
+        current state."""
         T, P = self.T, self.Pg
         n = len(T)
         lam = self.op.wavelengths
+        prev = getattr(self, "rt", None)
+        have = prev is not None and prev["dRE"] is not None and prev["dRE"].shape[0] == n
+        if derivatives is False and not have:
+            derivatives = True
         res = self.op.evaluate(T, P)
-        dT = self.s.dT_fraction * T
-        res2 = self.op.evaluate(T + dT, P)
+        # (evaluated here, before the cheap opacities, so that the chemistry
+        # warm starts are the same as without Jacobian reuse)
+        res2 = self.op.evaluate(T + self.s.dT_fraction * T, P) if derivatives else None
         rho = res["density"]
         absn, sca = res["absorption"], res["scattering"]
         chi = (absn + sca) * rho[:, None]
-        chi2 = (res2["absorption"] + res2["scattering"]) * res2["density"][:, None]
         eps = absn / (absn + sca)
         B, dB = planck_layers(lam, np.asarray(T, dtype=np.float64))
         kr_full = self.op.rosseland(T, absn, sca)
@@ -336,6 +356,37 @@ class Atmosphere:
             self.feddington, self.hsurf = sol["f"], sol["h"]
         self._edd_set = True
         w = self.op.weights
+        if derivatives:
+            RE, dRE, F, dF, re_dk = self._linearize(T, res, res2, chi, eps, kr_full, B, dB, sol,
+                                                    radius)
+        else:
+            RE = np.sum(w * absn * (sol["J"] - B), axis=1)
+            F = np.sum(w * sol["H"], axis=1)
+            dRE, dF, re_dk = (prev["dRE"], prev["dF"], prev["re_dk"]) if have else (None,) * 3
+        self.jacobian_fresh = bool(derivatives)
+        # radiative acceleration and pressure
+        Hlay = np.empty_like(sol["J"])
+        Hlay[0] = sol["H_surface"]
+        Hlay[1:-1] = 0.5 * (sol["H"][1:] + sol["H"][:-1])
+        Hlay[-1] = sol["H"][-1]
+        ext = absn + sca
+        self.grad = 4 * math.pi / C_LIGHT * np.sum(w * ext * Hlay, axis=1)
+        self._gamma = self.grad / self.local_gravity()
+        self.prad = 4 * math.pi / C_LIGHT * np.sum(w * sol["f"] * sol["J"], axis=1)
+        i5 = int(np.argmin(np.abs(lam - 5001.4)))   # 5000 Å air
+        self.rt = dict(res=res, kr=kr_full, rho=rho, RE=RE, dRE=dRE, F=F, dF=dF, chi5000=chi[:, i5],
+                       re_dk=re_dk,
+                       norm=np.sum(w * absn * B, axis=1), sol=sol,
+                       Hsurf=float(np.sum(w * sol["H_surface"])))
+        return self.rt
+
+    def _linearize(self, T, res, res2, chi, eps, kr_full, B, dB, sol, radius):
+        """Radiative Jacobian from the opacities at T + dT (res2) and the transfer linearization.
+        Returns RE, dRE, F, dF and re_dk = Σ w ∂κ/∂T (J − B)."""
+        w = self.op.weights
+        absn, rho = res["absorption"], res["density"]
+        dT = self.s.dT_fraction * T
+        chi2 = (res2["absorption"] + res2["scattering"]) * res2["density"][:, None]
         dkappa = (res2["absorption"] - absn) / dT[:, None]
         wB = w * B
         self._dlnkap_dlnT = T * np.sum(wB * dkappa, axis=1) / np.maximum(np.sum(wB * absn, axis=1), 1e-300)
@@ -354,22 +405,8 @@ class Atmosphere:
         RE, dRE, F, dF = tr.linearize(radius, chi, eps, absn, dkappa, sol["f"], sol["h"], B, dB,
                                       sol["J"], sol["H"], dlnchi, w, self.s.spherical,
                                       chi_on, dlnchi_j, gpu=self.op.__dict__.get("gpu"))
-        # radiative acceleration and pressure
-        Hlay = np.empty_like(sol["J"])
-        Hlay[0] = sol["H_surface"]
-        Hlay[1:-1] = 0.5 * (sol["H"][1:] + sol["H"][:-1])
-        Hlay[-1] = sol["H"][-1]
-        ext = absn + sca
-        self.grad = 4 * math.pi / C_LIGHT * np.sum(w * ext * Hlay, axis=1)
-        self._gamma = self.grad / self.local_gravity()
-        self.prad = 4 * math.pi / C_LIGHT * np.sum(w * sol["f"] * sol["J"], axis=1)
-        i5 = int(np.argmin(np.abs(lam - 5001.4)))   # 5000 Å air
         re_dk = np.sum(w * dkappa * (sol["J"] - B), axis=1)
-        self.rt = dict(res=res, kr=kr_full, rho=rho, RE=RE, dRE=dRE, F=F, dF=dF, chi5000=chi[:, i5],
-                       re_dk=re_dk,
-                       norm=np.sum(w * absn * B, axis=1), sol=sol,
-                       Hsurf=float(np.sum(w * sol["H_surface"])))
-        return self.rt
+        return RE, dRE, F, dF, re_dk
 
     def _cheap_parts(self, T, P):
         r = self.cheap.evaluate(T, P)
@@ -836,10 +873,16 @@ class Atmosphere:
         self.converged = False
         if self.Pg is None:
             self.hydrostatic(sweeps=10)
+        reused = 0
         for it in range(n_iter):
             t0 = time.time()
+            fresh = True
+            if (self.s.jacobian_reuse_dT > 0 and self.history and reused < self.s.jacobian_reuse_max
+                    and self.history[-1]["max_dT_undamped"] < self.s.jacobian_reuse_dT):
+                fresh = False
             try:
-                self.radiation(formal_iterations)
+                self.radiation(formal_iterations, derivatives=fresh)
+                reused = 0 if self.jacobian_fresh else reused + 1
             except ValueError as err:
                 if "NaN" not in str(err):
                     raise
@@ -886,14 +929,14 @@ class Atmosphere:
                         re_err=float(np.max(np.abs(L["re"][:L["k0"]]))), scale=L["scale"],
                         max_dT_undamped=max(float(np.max(np.abs(self._raw_dT[:self._kc]))) if self._kc > 0 else 0.0,
                                             deep_raw),
-                        seconds=time.time() - t0)
+                        seconds=time.time() - t0, jacobian_fresh=self.jacobian_fresh)
             self.history.append(info)
             if verbose:
                 kmax = int(np.argmax(np.abs(dT)))
                 print(f"it {it:2d} max|dT| {info['max_dT']:7.2f} K at k={kmax}  flux err {info['flux_err']:.2e} (all {info['flux_err_all']:.1e})  "
                       f"RE err {info['re_err']:.2e}  undamped {info['max_dT_undamped']:.2f} K  damp {info['scale']:.2f}  {info['seconds']:.0f}s  "
                       f"T0 {self.T[0]:.0f} T(τ=1) {np.interp(0.0, self.log_tau, self.T):.0f}  k0 {L['k0']} kc {self._kc}"
-                      f"  g_rad/g {self.eddington_ratio:.2f}",
+                      f"  g_rad/g {self.eddington_ratio:.2f}" + ("" if self.jacobian_fresh else "  (Jacobian reused)"),
                       flush=True)
             # Converged only if the undamped Newton step is small too, so
             # that damping cannot make a stalled model look converged.
@@ -931,8 +974,10 @@ class Atmosphere:
                 if verbose:
                     print(f"stalled after {it + 1} iterations (undamped step > 100 K)", flush=True)
                 break
-        # final consistent state (diagnostics only; T is not changed)
-        self.radiation(formal_iterations)
+        # final consistent state (diagnostics only; T is not changed, and
+        # the correction below only fills the diagnostics, so the Jacobian
+        # of the last iteration is enough)
+        self.radiation(formal_iterations, derivatives=False)
         self.convection()
         self.correction()
         return self
@@ -955,9 +1000,9 @@ class Atmosphere:
         self.tau = 10**log_tau
         self.feddington = self.hsurf = None
         self.hydrostatic(sweeps=10)
-        self.radiation(formal_iterations)
+        self.radiation(formal_iterations, derivatives=None)
         self.hydrostatic()
-        self.radiation(formal_iterations)
+        self.radiation(formal_iterations, derivatives=None)
         self.convection()
         return self
 

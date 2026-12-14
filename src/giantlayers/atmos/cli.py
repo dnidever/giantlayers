@@ -196,6 +196,7 @@ def compute_model(args):
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
+                 jacobian_reuse_dT=args.jacobian_reuse_dT, jacobian_reuse_max=args.jacobian_reuse_max,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -275,6 +276,7 @@ def compute_model(args):
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
+                 jacobian_reuse_dT=args.jacobian_reuse_dT, jacobian_reuse_max=args.jacobian_reuse_max,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -468,6 +470,13 @@ def main(argv=None):
                    help="switch Anderson mixing on once the undamped step is below this (K)")
     m.add_argument("--anderson-beta", type=float, default=1.0,
                    help="Anderson mixing parameter (default 1)")
+    m.add_argument("--jacobian-reuse-dT", type=float, default=0.0,
+                   help="keep the radiative Jacobian of the last full linearization once the "
+                   "undamped step is below this (K); the residuals stay fresh, so the converged "
+                   "model is the same, and each reused iteration skips the second opacity "
+                   "evaluation and the linearization (0 = off; try 5)")
+    m.add_argument("--jacobian-reuse-max", type=int, default=3,
+                   help="rebuild the Jacobian after at most this many reused iterations in a row")
     m.add_argument("--re-tol", type=float, default=0.0,
                    help="also require max |RE residual| in the RE rows below this to converge "
                    "(default 0 = off)")
