@@ -88,6 +88,13 @@ one model at a time uses every core. On 4 cores, four one-thread runs side by
 side gave 1.35 times the throughput of four-thread runs one after another, with
 identical models. Set the thread count with `NUMBA_NUM_THREADS`.
 
+`--jacobian-reuse-dT 10` keeps the radiative Jacobian once the undamped
+temperature step is below 10 K (for at most `--jacobian-reuse-max`, default 3,
+iterations in a row). The residuals are recomputed every iteration, so the
+model converges to the same solution, within the convergence tolerance. Each
+reused iteration skips the second opacity evaluation and the linearization,
+about a third of its time. It is off by default.
+
 `--table-cache DIR` (or `$GIANTLAYERS_TABLE_CACHE`) writes a prepared copy of
 the line tables on the first run. Later runs memory-map it, so loading the
 tables takes about 0.01 s instead of about 9 s. Runs on the same node then
