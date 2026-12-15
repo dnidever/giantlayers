@@ -245,7 +245,52 @@ Results:
   Cool models: v1 beats v0 in 30 of 41 and linear interpolation in 32 of 41 (v0: 21). Worst remaining cases are
   3000–3100 K, log g 0: v1 up to 0.011 where linear interpolation gives 0.004–0.007.
 - The final network c (trained on all models ≤ 3800 K) is packaged locally as `atmos_full_emulator_cool.npz`
-  (to be retrained on the final grid with the other two networks); `FullEmulator` blends it in automatically.
+  (retrained on the final grid, see 2.2); `FullEmulator` blends it in automatically.
+
+### 2.2 Retrained on the final grid (2026-12-15): the networks shipped in giantlayers 0.2.0
+- Training set: every converged 1 M☉ GiantLayers model of grid v1, 134,780 (cool core 84,965, extension 49,815;
+  the 85 raised-mass points excluded, the 759 new 1 M☉ models in place of their higher-mass versions, plus the 61
+  extension retries, f57467 and f45122), and the same 383,701 MARCS models. Same architectures, epochs and held-out
+  nodes as before (start guess 9 → 256×3 → 71, 400 epochs; main 512×4, 600 epochs; cool 512×5, 2,000 epochs,
+  Teff ≤ 3800 K). Code 44cd93f + `train_v7.sbatch`; index `emulator_idx/full_idx_v7/`.
+- **Start-guess emulator v3 vs v2** (held-out nodes; median / p90 RMS ΔT over log τ −4…0; p99 of max|ΔT|):
+
+  | test set | v2 | v3 |
+  |---|---|---|
+  | 6 cool-core nodes (7,290 models) | 4.6 / 10.8 K; 95 K | 4.0 / 9.3 K; 81 K |
+  | 6 extension nodes (7,290) | 1.6 / 3.0 K; 56 K | 1.4 / 2.6 K; 39 K |
+  | 2% random MARCS (≈7,690) | 3.2 / 7.3 K | 2.9 / 6.4 K |
+
+  By cool node (v2 → v3): 2900/0.0 3.6 → 3.1; 3000/0.0 5.1 → 4.5; 3100/0.0 6.7 → 6.8; 3100/0.5 4.3 → 3.6;
+  3200/0.0 8.0 → 6.2; 3900/1.0 1.3 → 1.2 K. Extension nodes 1.5–1.7 → 1.2–1.6 K.
+- **Full emulator main network, retrained vs v0** (14,580 held-out models; T median / p90 / p99, K):
+
+  | log τ | v0 | retrained |
+  |---|---|---|
+  | [−5, −3) | 4.47 / 16.7 / 51.5 | 3.70 / 12.1 / 34.2 |
+  | [−3, −1) | 2.33 / 8.84 / 33.9 | 1.92 / 7.16 / 18.0 |
+  | [−1, 1) | 2.58 / 8.77 / 21.3 | 1.98 / 6.87 / 15.1 |
+  | [1, 2] | 9.29 / 27.2 / 55.5 | 7.07 / 20.8 / 45.6 |
+
+  Every column improves in every depth range; median errors of Pe, Density, KappaRoss and the partial pressures fall by
+  about 20–25%.
+- **Cool network, retrained vs 2.1** (held-out, median / p90 / p99 RMS ΔT): < 3300 K 4.73 / 11.0 / 28.1 → 4.04 / 7.82 /
+  18.2 K; 3300–3800 K 1.91 / 3.76 / 6.92 → 1.53 / 2.77 / 4.63 K. Max |Δlog| of Pe, Density, RHOX below 3300 K:
+  median 0.082 → 0.074 dex.
+- **SynSpec Test A** (same 100 held-out models), normalized-flux RMS vs the real model, median (p90 / max):
+
+  | Teff | v0 | v1 (v0 + cool) | retrained main | **retrained main + cool (0.2.0)** | linear |
+  |---|---|---|---|---|---|
+  | 2900–3200 K (41) | 0.0029 (0.0111 / 0.0205) | 0.0016 (0.0052 / 0.0114) | 0.0030 (0.0067 / 0.0086) | **0.0014 (0.0034 / 0.0043)** | 0.0038 (0.0126 / 0.0191) |
+  | 3600–3900 K (18) | 0.0005 (0.0017 / 0.0024) | 0.0004 (0.0014 / 0.0021) | 0.0005 (0.0011 / 0.0013) | **0.0003 (0.0010 / 0.0011)** | 0.0006 (0.0016 / 0.0031) |
+  | 4000–5250 K (41) | 0.0004 (0.0007 / 0.0020) | 0.0004 (0.0007 / 0.0020) | 0.0002 (0.0008 / 0.0023) | **0.0002 (0.0008 / 0.0023)** | 0.0005 (0.0013 / 0.0031) |
+  | all 100 | 0.0007 (0.0043 / 0.0205) | 0.0006 (0.0032 / 0.0114) | 0.0007 (0.0053 / 0.0086) | **0.0006 (0.0023 / 0.0043)** | 0.0012 (0.0088 / 0.0191) |
+
+  The final networks beat v1 in 68 of 100 models (26 of 41 cool ones); 9 are worse by more than 0.001. The worst
+  model is now 0.0043 (v1 0.0114, v0 0.0205); the remaining worst cases are 2900–3100 K, log g 0 (0.0034–0.0043),
+  where linear interpolation gives 0.0027–0.0126.
+- Packaged in `src/giantlayers/data/`: atmos_emulator.npz (start-guess v3, 615,424 bytes), atmos_full_emulator.npz
+  (main, 8.4 MB), atmos_full_emulator_cool.npz (cool, 9.4 MB). giantlayers 0.2.0.
 
 ## 3. SynSpec tests
 
