@@ -16,9 +16,25 @@
   | 4500 / 2.0 | 0.0011 | 0.0058 | 0.991 (0.989–0.992) |
   | 5000 / 2.0 | 0.0007 | 0.0031 | 0.993 (0.991–0.993) |
 
-- **Not done: the low-resolution 3000 Å – 2.5 µm comparison.** The SynSpec setup on Tempest has line lists only for
-  the APOGEE band (atomic, molecular and H2O lists cut to 15,140–16,960 Å). A broadband synthesis needs broadband
-  atomic and molecular line lists that are not installed; a continuum-only run would miss the molecular bands that
-  matter here. Options: fetch broadband lists for SynSpec, or compare GL's own opacity-sampled emergent flux with the
-  MARCS `.flx` fluxes.
-- Cost: 4 GL models 0.56 core-hours, 8 spectra 0.15 core-hours.
+- **Low resolution, 3000 Å – 2.5 µm: structures compared with the same transfer and opacities.** No MARCS `.flx`
+  files are available here, so this is **not** a comparison of the two codes' own emergent fluxes. Instead both
+  structures, the GL 0.2.1 model and the MARCS `.mod`, go through **GL 0.2.1's own opacity sampling and spherical
+  transfer** (`flux_fixed.py`): GL takes the model's T(τ_R) (`--start`), builds the pressures and radius from its
+  own hydrostatic equilibrium, solves the transfer twice on that fixed structure (the second time with the
+  Eddington factors of the first) and records the surface flux; nothing is iterated. So the ratio isolates the
+  effect of the T(τ) difference, as the SynSpec test does in the H band; differences in the two codes' opacities
+  and line data, and MARCS's own pressures, do not enter. GL samples 101,505 wavelengths; the flux r_top²·H_surface
+  is averaged in R = 1000 bins (`cmp_fx.py`).
+  Files `broadband_t<T>_g<g>.txt` (bin centre, ratio GL/MARCS, points per bin) and `summary_broadband.txt`.
+
+  | model | bolometric | 3000–5000 Å | 5000–10000 Å | J (1.10–1.35 µm) | H (1.45–1.80 µm) | K (1.95–2.40 µm) |
+  |---|---|---|---|---|---|---|
+  | 3500 / 1.0 | 0.993 | 0.966 (0.899–0.993) | 0.963 (0.889–0.996) | 0.998 (0.996–0.999) | 1.000 (0.996–1.001) | 1.000 (0.998–1.001) |
+  | 4000 / 1.5 | 1.002 | 1.009 (1.005–1.035) | 1.004 (1.002–1.013) | 1.002 (1.001–1.002) | 1.001 (1.001–1.002) | 1.001 (1.001–1.004) |
+  | 4500 / 2.0 | 1.003 | 1.010 (1.005–1.105) | 1.002 (1.001–1.010) | 1.002 (1.001–1.003) | 1.003 (1.002–1.003) | 1.002 (1.001–1.005) |
+  | 5000 / 2.0 | 1.005 | 1.014 (1.006–1.120) | 1.004 (1.001–1.010) | 1.003 (1.001–1.005) | 1.004 (1.003–1.005) | 1.003 (1.002–1.010) |
+
+  Median over the R = 1000 bins in each band, with the range in brackets. In the infrared the two structures give
+  the same flux to 0.5% or better. In the optical the 3500 K GL structure gives 3–4% less flux (down to 11% in the
+  molecular bands), and the warmer ones 0.2–1.4% more (up to 12% in single blue bins).
+- Cost: 4 GL models 0.56 core-hours, 8 spectra 0.15 core-hours, 8 fixed-structure flux runs 0.35 core-hours.
