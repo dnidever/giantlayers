@@ -338,6 +338,36 @@ def compute_model(args):
         except RuntimeError as err:
             failed = err
             print(f"retry with --radius-relax {relax2} failed: {err}", flush=True)
+    geff2 = getattr(args, "geff_retry", 0.05)
+    if ((failed is not None or atm is None or not atm.converged) and spherical
+            and 0 < geff2 < args.geff_min):
+        # The g_rad cap at (1 - geff_min) g lets most radiation-pressure
+        # dominated cool giants settle, but a few warm, low-gravity models
+        # converge only with the weaker cap (e.g. 5500 K, log g 0, alpha-rich).
+        # Retry those with --geff-min GEFF_RETRY; converged models are unchanged.
+        import copy
+        import gc
+        print(f"spherical model failed ({failed or 'not converged'}); "
+              f"retrying with --geff-min {geff2}", flush=True)
+        sub = copy.copy(args)
+        sub.geff_min = geff2
+        sub.geff_retry = 0.0
+        sub.plane_parallel_fallback = False
+        sub.output = None
+        prev = atm
+        atm = None
+        gc.collect()
+        try:
+            sph = compute_model(sub)
+            if sph is not None and sph.converged:
+                atm, failed = sph, None
+                print(f"converged spherical with --geff-min {geff2}", flush=True)
+            else:
+                atm = prev
+                print(f"retry with --geff-min {geff2} did not converge", flush=True)
+        except RuntimeError as err:
+            atm = prev
+            print(f"retry with --geff-min {geff2} failed: {err}", flush=True)
     if (failed is not None and collapsed and spherical and args.logg <= 0.0
             and getattr(args, "plane_parallel_fallback", False)):
         # Metal- and carbon-rich models at log g <~ -0.3 can have a static
@@ -468,6 +498,9 @@ def main(argv=None):
     m.add_argument("--geff-split-log-tau", type=float, default=0.0,
                    help="log tau_R where the floor changes from --geff-min to --geff-min-deep "
                    "(linear over 0.5 in log tau; default 0)")
+    m.add_argument("--geff-retry", type=float, default=0.05,
+                   help="if a spherical model fails with --geff-min, retry it once with this "
+                   "weaker g_rad cap at every depth (0 = off; default 0.05, the 0.95 g cap)")
     m.add_argument("--log-tau-top", type=float, default=-5.0,
                    help="outer boundary in log tau_Ross (default -5, the MARCS grid); a shallower "
                    "top drops the outer grid points and writes the model on its own grid")
