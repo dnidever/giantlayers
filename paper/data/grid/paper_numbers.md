@@ -4,29 +4,26 @@ Compiled 2026-12-13 from Tempest (`~/giantlayers-atmos`) and the Mac. Sources ar
 inventories and emulator reports named below. "unknown" marks anything I could not verify from those files.
 Convergence criterion throughout: max|ΔT| < 0.5 K between iterations (the `--tolerance` default). It was never relaxed to get a model through.
 
-Status when this file was written:
-- The last cool-core failure f45122 was still running (see 1.4).
-- The 1 M☉ pilot for the 844 raised-mass models was still running (see 1.5).
-- The cool-corner emulator v1 trials were still running.
-
-These numbers will change when those runs finish.
+Updated 2026-12-15 with the final convergence results: every one of the 134,865 grid points is converged
+(sections 0, 1.4, 1.5 and 1.6), and 759 of the 844 cool-core points that had converged only at a raised mass are
+now at 1 M☉ (1.5). The cool-corner full-emulator results are in section 2.
 
 ## 0. Grid totals
 
 | part | Teff (K) | log g | points | converged | not converged |
 |---|---|---|---|---|---|
-| cool core | 2800–4000 | −0.5–1.5 | 85,050 | 85,048 (+1 since, see 1.4) | 2 at build time |
+| cool core | 2800–4000 | −0.5–1.5 | 85,050 | 85,050 | 0 |
 | HGE extension | 3400–5500 | 0–3 (HGE band) | 49,815 | 49,815 | 0 |
-| total | | | 134,865 | 134,863 at build time | 2 |
+| total | | | 134,865 | 134,865 (100%) | 0 |
 
 - Abundance axes for both parts: [M/H] −2.5…+1.0 (0.25 steps), [α/M] −1…+1 and [C/M] −1…+1 (0.25 steps).
 - Duplicate parameter sets among converged models: 0.
 - Masses:
   - HGE extension: all 1 M☉.
-  - Cool core: 84,204 at 1 M☉, plus 844 that converged only at a raised mass (359 at 1.5, 185 at 2, 179 at 3, 121 at 5 M☉). See 1.5.
+  - Cool core: 84,965 at 1 M☉ and 85 at a raised mass (12 at 1.5, 9 at 2, 27 at 3, 37 at 5 M☉). Before the 1 M☉ rerun, 844 were at a raised mass. See 1.5.
 - Geometry: all spherical.
 - Code commits by number of models:
-  - cool core: e950a5f 60,092; 59566f9 11,007; 9cfe000 9,539; 7e484bf 2,552; e2eabf0 738; 5a725d5 563; 9aeea58 303; 368a61a 171; 9239e9f 74; 9f7ac73 9;
+  - cool core: e950a5f 60,092; 59566f9 11,007; 9cfe000 9,480; 7e484bf 2,144; 44cd93f 761 (the 1 M☉ reruns, f57467 and f45122); e2eabf0 738; 5a725d5 563; 368a61a 171; 9239e9f 74; 9aeea58 11; 9f7ac73 9;
   - extension: e950a5f 49,815.
 
   These are from `grid/summary.txt`. See `coolcore_provenance.csv`.
@@ -112,7 +109,7 @@ Results:
   | [M/H] neighbour + Newton 0.5 | 11 | 610 s |
 
   Each took about 0.2–0.35 core-hours. The earlier retries (2a, 2b, 2c) had all started from the v1 emulator. The v2 start (first max|ΔT| 13.6 K) avoided the convective-boundary cycle altogether.
-- **f45122:** still running when this file was written.
+- **f45122:** none of the 8 strategies converged (49.5 core-hours in all). See 1.6 for how it was finally converged.
 
 ### 1.5 The 844 raised-mass cool-core models
 - Each had one attempt at 1 M☉:
@@ -126,7 +123,61 @@ Results:
   - cap_rerun and finish_ladder (432): out of iterations at max|ΔT| ~10–45 K. About 72% were oscillating over the last 10 iterations; 28% had stalled.
   - sph_rerun (303): 278 crashed with "depth scale collapsed" (the spherical radius scale went to zero or negative); 25 ran out of iterations.
 - Where they are: nearly all at log g −0.5 or 0, most metal-rich and carbon-rich.
-- **1 M☉ pilot** (30 models, weighted toward those that needed 3–5 M☉; ladder: v2 start, then 2a, 2b, 2c; code 44cd93f; 40 core-hour cap): running.
+- **Rerun at 1 M☉** (code 44cd93f, 0.5 K criterion unchanged; the original higher-mass model is kept wherever no 1 M☉ model converged):
+
+  | stage | models | converged at 1 M☉ | core-hours |
+  |---|---|---|---|
+  | pilot, ladder s → a → b → c (stopped at the 70 core-hour cap) | 30 | 17 (16 at s, 1 at a) | 70 |
+  | full rerun of the other 814 plus the 13 pilot leftovers | 827 | 610 | 2,969 |
+  | mass continuation of the failures | 217 | 132 | 1,308 |
+  | **total** | **844** | **759 (89.9%)** | **4,347** |
+
+  - Ladder of the full rerun: s = default with the v2 emulator start (60 iterations, gravity continuation), then (order
+    changed during the run as the rescue rates became clear) b = Anderson 4, c = damped Newton 0.5 (100 iterations),
+    a = radius relaxation 0.1. Final order for the last tasks: s, then c only.
+
+    | step | tried | converged | core-hours | median iterations of the converged |
+    |---|---|---|---|---|
+    | s (default, v2 start) | 814 | 435 | 1,147.5 | 35 |
+    | c (damped Newton 0.5) | 370 | 145 | 920.5 | 93 |
+    | b (Anderson 4) | 266 | 22 | 517.4 | 39.5 |
+    | a (radius relaxation 0.1) | 187 | 8 | 383.5 | 53 |
+
+    For this group, unlike the extension retries, Anderson mixing rescued few (8%) and damped Newton most (39%).
+  - **Mass continuation:** start from the point's own converged higher-mass model and step the mass down to 1 M☉,
+    each step started from the previous converged structure (default, then Anderson 4, then damped Newton 0.5).
+    Test (10 models): 5 → 3 → 2 → 1.5 → 1.25 → 1.1 → 1.0 M☉. Batches 1 and 2 (207 models): finer steps
+    4 → 3 → 2.5 → 2 → 1.75 → 1.5 → 1.25 → 1.1 → 1.0 M☉. 1,396 step attempts (983 default, 214 Anderson, 199 damped
+    Newton). Steps converged / tried by target mass: 4.0 43/95, 3.0 39/78, 2.5 83/120, 2.0 81/129, 1.75 117/166,
+    1.5 114/180, 1.25 151/250, 1.1 138/205, 1.0 132/173. Converged at 1 M☉ by original mass: 1.5 M☉ 42/54, 2 M☉ 36/45,
+    3 M☉ 32/59, 5 M☉ 22/59. About 6 core-hours per model.
+  - **Final, all 844, by the mass they had needed before:**
+
+    | original mass | points | now at 1 M☉ |
+    |---|---|---|
+    | 1.5 M☉ | 359 | 347 (97%) |
+    | 2 M☉ | 185 | 176 (95%) |
+    | 3 M☉ | 179 | 152 (85%) |
+    | 5 M☉ | 121 | 84 (69%) |
+
+  - **The 85 still at a raised mass** (37 at 5, 27 at 3, 9 at 2, 12 at 1.5 M☉): 84 at log g −0.5 (one at log g 1.5),
+    Teff 3200–4000 K (mostly 3300–3800 K), [M/H] ≥ +0.5 for 81, [C/M] ≥ +0.75 for 80. In this corner the radiative
+    acceleration in the failed runs reaches several times gravity (g_rad/g 4–9 in the oscillating runs examined). Whether
+    a hydrostatic 1 M☉ solution exists there is unknown. List: `raised_mass_points.txt`.
+- Net effect on the grid: cool core 85,050 points, of which 84,965 at 1 M☉ and 85 at 1.5–5 M☉ (flagged by the mass
+  in the file name and in the inventory).
+
+### 1.6 The last cool-core model, f45122 (code 44cd93f)
+- Neighbour f57467 ([M/H] −1.5) converged in 1.4. For f45122, eight continuation paths were run together (60 core-hour cap):
+  [M/H] from −1.5 down (0.05 and 0.025 dex steps) and from −2.0 up; mass from 1.5 and 1.25 M☉ down to 1.0; Teff
+  3150 → 3125 → 3110 → 3100 K (from the emulator start); Teff combined with [M/H] from f57467; log g 1.1 → 1.05 → 1.0.
+- **Converged: Teff continuation.** 3150 K (6 iterations), 3125 K (5), 3110 K (23), each from the previous structure,
+  then the standard model at 3100 K: the default step and Anderson mixing kept oscillating at the top of the
+  convection zone (max|ΔT| flipping 8 ↔ 15 K at k = 24–26), and damped Newton (0.5) converged in 27 iterations, final
+  max|ΔT| 0.34 K. 1 M☉, spherical, standard physics; criterion unchanged.
+- The other paths were stopped once it converged (about 41 core-hours used in all). At that point the [M/H] paths had
+  reached −1.6 (0.05 steps) and −1.575 (0.025 steps) from above and −1.85 from below.
+- **Result: all 134,865 grid points converged.**
 
 ## 2. Emulators
 
@@ -169,6 +220,32 @@ Results:
   - Molecular partial pressures, typical median 0.01–0.05 dex. H₂O, C₂H₂, HCN and C₃ have heavy tails at log τ > 1 for both the emulator and linear interpolation.
   - Radius: median relative error 3.4% (linear 6e-6, because R follows from g at fixed mass). The `predict()` API therefore returns R = sqrt(G M☉ / g), not the network output.
   - Consistency, median: EOS residual 0.0018; hydrostatic 0.019; optical depth 0.022. True models: 0.0002 / 0.007 / 0.012; linear: 0.0006 / 0.008 / 0.020.
+
+### 2.1 Full emulator v1: cool-corner network (2026-12-14)
+- Three trials against v0 on the same 12 held-out nodes (median / p90 RMS ΔT over log τ −4…0, K):
+
+  | network | < 3300 K | 3300–4000 K | ≥ 4000 K |
+  |---|---|---|---|
+  | v0 (512 × 4, 600 epochs, all models) | 6.4 / 16.7 | 2.59 / 4.98 | 2.9 / 5.53 |
+  | a: 768 × 5, 600 epochs, cool weight × 4 | 6.8 / 13.9 | 4.79 / 10.4 | 5.67 / 11.7 |
+  | b: 1024 × 6, 1000 epochs, cool weight × 10 | 8.46 / 16.2 | 9.33 / 18.1 | 9.39 / 17.2 |
+  | c: 512 × 5, 2000 epochs, Teff ≤ 3800 K only (235,620 models) | 4.73 / 11.0 | 1.91 / 3.76 (3300–3800 K) | n/a |
+
+- v1 = network c below 3400 K, v0 above 3700 K, outputs blended linearly in Teff between. Max |Δlog| of Pe, Density,
+  RHOX below 3300 K: median 0.082 dex (v0 0.11).
+- SynSpec Test A (same 100 held-out models), normalized-flux RMS, median (p90 / max):
+
+  | Teff | v0 | v1 | linear interpolation |
+  |---|---|---|---|
+  | 2900–3200 K (41) | 0.0029 (0.0111 / 0.0205) | 0.0016 (0.0052 / 0.0114) | 0.0038 (0.0126 / 0.0191) |
+  | 3600–3900 K (18) | 0.0005 (0.0017 / 0.0024) | 0.0004 (0.0014 / 0.0021) | 0.0006 (0.0016 / 0.0031) |
+  | 4000–5250 K (41) | 0.0004 (0.0007 / 0.0020) | 0.0004 (same network) | 0.0005 (0.0013 / 0.0031) |
+  | all 100 | 0.0007 (0.0043 / 0.0205) | 0.0006 (0.0032 / 0.0114) | 0.0012 (0.0088 / 0.0191) |
+
+  Cool models: v1 beats v0 in 30 of 41 and linear interpolation in 32 of 41 (v0: 21). Worst remaining cases are
+  3000–3100 K, log g 0: v1 up to 0.011 where linear interpolation gives 0.004–0.007.
+- The final network c (trained on all models ≤ 3800 K) is packaged locally as `atmos_full_emulator_cool.npz`
+  (to be retrained on the final grid with the other two networks); `FullEmulator` blends it in automatically.
 
 ## 3. SynSpec tests
 
@@ -256,8 +333,8 @@ Results:
   - atmos_emulator.npz, the start-guess v2: commit a5f3e71, 615,424 bytes;
   - atmos_full_emulator.npz, full v0: commit 97aae37, 8.4 MB.
 - **Training tools:** commit 44cd93f.
-- **Last-2 attempts and the 1 M☉ pilot:** 44cd93f, from the Tempest checkout giantlayers_44c.
-- **Grid folder:** `~/giantlayers-atmos/grid/` on Tempest, with inventory.txt (134,865 rows) and summary.txt.
+- **Last-2 attempts, f45122 and the whole 1 M☉ rerun (pilot, full rerun, mass continuation):** 44cd93f, from the Tempest checkout giantlayers_44c.
+- **Grid folder:** `~/giantlayers-atmos/grid/` on Tempest (rebuilt 2026-12-15 from cool-core inventory v7), with inventory.txt (134,865 rows, mass column added) and summary.txt. The previous build is kept as `grid_v1a_v6b_20261213/`.
 - **Files in this folder:**
   - node_convergence.csv: per (part, Teff, log g): points, converged, fraction, median and p90 iterations.
   - rescues_by_step.csv: the escalation ladder.
@@ -266,3 +343,4 @@ Results:
   - gl_minus_marcs_by_node.csv: per node GL−MARCS statistics, with the count of MARCS models that have the deep jump.
   - gl_minus_marcs_notes.txt: by-log-g summary.
   - marcs_deep_jump_files.txt: MARCS files with a deep jump above 1000 K.
+  - raised_mass_points.txt: the 85 cool-core points kept at a raised mass (Teff, log g, [M/H], [α/M], [C/M], mass).
