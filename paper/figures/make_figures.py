@@ -1,11 +1,11 @@
-"""Figures for the GiantLayers paper, from paper/data/paper-data (paper-v0.2 validation runs).
+"""Figures for the GiantLayers paper, from paper/data/paper-data (paper-v0.2 (giantlayers 0.2.1) validation runs).
 Run from the repository root:  python paper/figures/make_figures.py
 """
 import csv, glob, os, numpy as np
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-D = os.path.join(os.path.dirname(__file__), '..', 'data', 'paper-data-v0.2'); O = os.path.dirname(__file__)
+D = os.path.join(os.path.dirname(__file__), '..', 'data', 'paper-data-v0.2.1'); O = os.path.dirname(__file__)
 plt.rcParams.update({'font.size': 8, 'axes.labelsize': 8, 'legend.fontsize': 7, 'xtick.direction': 'in', 'ytick.direction': 'in',
                      'xtick.top': True, 'ytick.right': True, 'lines.linewidth': 1.2, 'savefig.bbox': 'tight', 'font.family': 'serif',
                      'mathtext.fontset': 'dejavuserif', 'axes.linewidth': 0.6})
