@@ -347,9 +347,9 @@ Results:
 ### 4.1 The deep-layer jump in GiantLayers models (2026-12-15)
 - **Released grid v1 scan** (every model; jump = T(+2.0) − T(+1.8) > 1000 K and > 2.5 × [T(+1.8) − T(+1.6)]):
   85 of 134,865 models.
-  - Cool core 32, all log g −0.5, 3800–4000 K, [M/H] ≥ +0.5. By code: e950a5f 15, 44cd93f 8, 59566f9 5, 7e484bf 3,
+  - Cool core 32, all log g −0.5, 3750–4000 K, [M/H] +0.5 (4), +0.75 (12), +1.0 (16). By code: e950a5f 15, 44cd93f 8, 59566f9 5, 7e484bf 3,
     e2eabf0 1.
-  - Extension 53 (all e950a5f): log g 0 (10), 0.5 (12), 1.0 (5), 1.5 (8), 2.0 (9), 2.5 (9); metal-rich.
+  - Extension 53 (all e950a5f): log g 0 (10), 0.5 (12), 1.0 (5), 1.5 (8), 2.0 (9), 2.5 (9); [M/H] +0.75 (9), +1.0 (44).
   - For all models the last step has median 207 K, p99 397 K, max 2,748 K; the ratio to the previous step has p99 1.07.
 - **Bisect** on the paper validation model s5500 g+0.0 [M/H] −0.5 (args of paper-v0.1, `--start-grid none`, 40 iterations),
   at every main merge from paper-v0.1 to 0.2.0. T at log τ 1.4 / 1.6 / 1.8 / 2.0 (MARCS 8,876 / 9,115 / 9,340 / 13,920 K):
