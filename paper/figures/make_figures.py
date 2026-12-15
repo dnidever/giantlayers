@@ -106,3 +106,17 @@ for mo, c in zip(list(dict.fromkeys(k['model'])), C4):
     s = k['model'] == mo; ax[1].plot(k['logtau'][s], k['ratio'][s], color=c, label=mo)
 ax[1].axhline(1, color='0.6', lw=0.5); ax[1].set_xlabel(LT + r' (MARCS structure)'); ax[1].set_ylabel(r'$\kappa_{\rm R}$ (GL) / $\kappa_{\rm R}$ (MARCS)')
 ax[1].legend(frameon=False); save(fig, 'fig_opacity')
+
+# 8. stellar mass of the grid models that converged only above 1 Msun (grid v1)
+G = os.path.join(os.path.dirname(__file__), '..', 'data', 'grid', 'raised_mass_points.txt')
+mp = np.loadtxt(G)
+fig, ax = plt.subplots(1, 2, figsize=(W1 * 2, 2.4))
+ms = sorted(set(mp[:, 5])); cm_ = dict(zip(ms, C4))
+for m in ms:
+    s = mp[:, 5] == m
+    jit = (np.random.default_rng(1).random(s.sum()) - 0.5) * 0.15
+    ax[0].scatter(mp[s, 0] + jit * 300, mp[s, 1] + jit, s=10, color=cm_[m], label=f'{m:g} $M_\\odot$', edgecolor='k', lw=0.2)
+    ax[1].scatter(mp[s, 2] + jit, mp[s, 4] + jit * 0.7, s=10, color=cm_[m], edgecolor='k', lw=0.2)
+ax[0].set_xlabel(r'$T_{\rm eff}$ (K)'); ax[0].set_ylabel(r'$\log g$'); ax[0].legend(frameon=False, fontsize=6, loc='upper left')
+ax[1].set_xlabel('[M/H]'); ax[1].set_ylabel('[C/M]')
+save(fig, 'fig_mass')
