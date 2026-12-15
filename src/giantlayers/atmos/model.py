@@ -89,10 +89,16 @@ class Settings:
     jacobian_reuse_dT: float = 0.0
     jacobian_reuse_max: int = 3
     geff_min: float = 0.5             # effective gravity g − g_rad is kept ≥ geff_min·g in hydrostatic
-                                      # equilibrium (g_rad capped at (1 − geff_min) g); larger values give a
-                                      # pseudo-static outer atmosphere for super-Eddington layers
-                                      # (0.5: binds only where g_rad > 0.5 g, i.e. log τ ≲ −2.5 in
-                                      # the coolest metal/carbon-rich giants; ≤ 15 K there)
+                                      # equilibrium (g_rad capped at (1 − geff_min) g) in the outer layers;
+                                      # larger values give a pseudo-static outer atmosphere for
+                                      # super-Eddington layers (0.5 binds where g_rad > 0.5 g, i.e. log τ ≲ −2.5
+                                      # in the coolest metal/carbon-rich giants; ≤ 15 K there)
+    geff_min_deep: float = 0.05       # ... the floor below geff_split_log_tau (0.05: g_rad capped at 0.95 g).
+                                      # With one floor at every depth (0.2.0) the 0.5 g cap also bound in the
+                                      # radiation-dominated deepest layers of metal-rich low-g models and made
+                                      # T jump at log τ 1.8–2 (by up to ~4000 K); set equal to geff_min for that.
+    geff_split_log_tau: float = 0.0   # ... centre of the transition from geff_min to geff_min_deep (log τ_R),
+    geff_split_width: float = 0.5     # ... over this width in log τ_R (linear in log τ)
     anderson: int = 0                 # Anderson mixing depth for the Newton fixed point (0 = off)
     anderson_start_dT: float = 30.0   # ... switched on once the undamped step is below this (K)
     anderson_beta: float = 1.0        # ... mixing parameter
@@ -211,12 +217,13 @@ class Atmosphere:
             newP = np.empty(n)
             g = self.local_gravity()
             grad = self._grad_now(g)
+            gfl = self._geff_floor(g)
             # top: P0 = τ0 (g − grad)/κ(P0)
             p = P[0]
             # κ ∝ P^a above the top point gives P0 = (1 + a) τ0 (g − g_rad)/κ0.
             slope = float(np.clip((lk[2, 0] - lk[0, 0]) / (lf[2] - lf[0]), 0.0, 2.0))
             for _ in range(30):
-                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], self.s.geff_min * g[0]) / math.exp(interp(lk, 0, math.log(p)))
+                pn = (1 + slope) * tau[0] * max(g[0] - grad[0], gfl[0]) / math.exp(interp(lk, 0, math.log(p)))
                 if abs(pn / p - 1) < 1e-8:
                     p = pn
                     break
@@ -224,10 +231,10 @@ class Atmosphere:
             newP[0] = p
             for k in range(1, n):
                 dt = tau[k] - tau[k - 1]
-                fprev = max(g[k - 1] - grad[k - 1], self.s.geff_min * g[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
+                fprev = max(g[k - 1] - grad[k - 1], gfl[k - 1]) / math.exp(interp(lk, k - 1, math.log(newP[k - 1])))
                 p = newP[k - 1] + dt * fprev
                 for _ in range(40):
-                    fk = max(g[k] - grad[k], self.s.geff_min * g[k]) / math.exp(interp(lk, k, math.log(p)))
+                    fk = max(g[k] - grad[k], gfl[k]) / math.exp(interp(lk, k, math.log(p)))
                     pn = newP[k - 1] + 0.5 * dt * (fprev + fk)
                     if abs(pn / p - 1) < 1e-10:
                         p = pn
@@ -246,6 +253,17 @@ class Atmosphere:
                 break
         self.Pg = P
         return change
+
+    def _geff_floor(self, g):
+        """Lowest effective gravity g − g_rad allowed in hydrostatic equilibrium at each depth: geff_min·g in the
+        outer layers, geff_min_deep·g below log τ_R = geff_split_log_tau, linear in log τ across geff_split_width."""
+        lt = np.log10(self.tau)
+        w = self.s.geff_split_width
+        if w > 0:
+            f = np.clip((lt - (self.s.geff_split_log_tau - 0.5 * w)) / w, 0.0, 1.0)
+        else:
+            f = (lt >= self.s.geff_split_log_tau).astype(float)
+        return (self.s.geff_min * (1.0 - f) + self.s.geff_min_deep * f) * g
 
     def _grad_now(self, g):
         """g_rad for the current radii (see Settings.grad_dilution)."""
@@ -652,11 +670,12 @@ class Atmosphere:
 
         kap[kc - 1], rho[kc - 1] = kappa_at(T[kc - 1], P[kc - 1], kc - 1)
         self._deep_pred = {}
+        gfl = self._geff_floor(g)
         for k in range(kc, n):
             i = k - 1
             tk, pk = T[k], P[k]
-            geff_prev = max(g[i] - self.grad[i], self.s.geff_min * g[i])
-            geff = max(g[k] - self.grad[k], self.s.geff_min * g[k])
+            geff_prev = max(g[i] - self.grad[i], gfl[i])
+            geff = max(g[k] - self.grad[k], gfl[k])
             c = self._diff_ratio[i] if hasattr(self, "_diff_ratio") else 1.0
             for _ in range(inner_iterations):
                 kk, rk = kappa_at(tk, pk, k)
