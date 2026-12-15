@@ -1,11 +1,11 @@
-"""Figures for the GiantLayers paper, from paper/data/paper-data (paper-v0.1 validation runs).
+"""Figures for the GiantLayers paper, from paper/data/paper-data (paper-v0.2 validation runs).
 Run from the repository root:  python paper/figures/make_figures.py
 """
 import csv, glob, os, numpy as np
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-D = os.path.join(os.path.dirname(__file__), '..', 'data', 'paper-data'); O = os.path.dirname(__file__)
+D = os.path.join(os.path.dirname(__file__), '..', 'data', 'paper-data-v0.2'); O = os.path.dirname(__file__)
 plt.rcParams.update({'font.size': 8, 'axes.labelsize': 8, 'legend.fontsize': 7, 'xtick.direction': 'in', 'ytick.direction': 'in',
                      'xtick.top': True, 'ytick.right': True, 'lines.linewidth': 1.2, 'savefig.bbox': 'tight', 'font.family': 'serif',
                      'mathtext.fontset': 'dejavuserif', 'axes.linewidth': 0.6})
@@ -53,7 +53,7 @@ for f, c in zip(H, cols):
     lab = f'{t}/{lg}' + (r' [$\alpha$/M]=0.25' if 'ap0d25' in f else '')
     ax[0].semilogy(h['iter'], h['max_dT'], 'o-', ms=2.5, color=c, label=lab)
     ax[1].semilogy(h['iter'], h['flux_err'], 'o-', ms=2.5, color=c)
-ax[0].axhline(2, color='0.5', ls=':', lw=0.8); ax[1].axhline(5e-3, color='0.5', ls=':', lw=0.8)
+ax[0].axhline(0.5, color='0.5', ls=':', lw=0.8); ax[1].axhline(5e-3, color='0.5', ls=':', lw=0.8)
 ax[0].set_ylabel(r'max $|\Delta T|$ applied (K)'); ax[1].set_ylabel('max flux error below split')
 for a in ax: a.set_xlabel('iteration')
 ax[0].legend(frameon=False, ncol=2, fontsize=6); save(fig, 'fig_convergence')
@@ -92,7 +92,7 @@ ax[0].legend(frameon=False, ncol=2, loc='lower right'); ax[-1].set_xlabel(LT); a
 fig.subplots_adjust(hspace=0.06); save(fig, 'fig_resolution')
 
 # 7. opacity checks: babsma continuum ratio, kappa_R vs MARCS
-P = os.path.join(D, 'opacity')
+P = os.path.join(D, '..', 'paper-data', 'opacity')   # opacity checks do not depend on the solver version (paper-v0.1)
 b = np.genfromtxt(f'{P}/cont_babsma.dat', names=True, dtype=None, encoding=None)
 fig, ax = plt.subplots(1, 2, figsize=(W2, 2.5))
 mo = [m for m in dict.fromkeys(b['model']) if m.startswith('s4500')][0]; s = b['model'] == mo
