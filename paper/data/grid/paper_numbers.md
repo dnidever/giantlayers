@@ -331,7 +331,10 @@ Results:
   - All 93 are [M/H] +0.75 or +1.0, spread over 4250–5500 K and log g 0–2.5.
   - For all models, the jump has median −1.6 K and p99 33.7 K.
 - **Cool core:** 59,094 paired MARCS models checked: 63 jump by more than 300 K, 19 by more than 1000 K. The largest is 1,407 K. The five largest are all 3900–4000 K, log g −0.5, [M/H] +0.75 to +1.0; the parameter spread of the rest is unknown.
-- **Diagnosis:** a MARCS artifact at its inner boundary. The GiantLayers model is smooth through those layers, and its layers above log τ = 1.8 agree with MARCS as usual. This was flagged earlier as "odd 2000 K points at 5000 K". The cause inside MARCS is unknown.
+- **Diagnosis (corrected 2026-12-15):** not only MARCS. Since the default g_rad cap changed from 0.95 g to 0.5 g
+  (PR #8, 7e484bf / 5d32114, 2026-12-07), GiantLayers models in the same metal-rich corner jump at their deepest step too
+  (see 4.1). The earlier statement that the GiantLayers models are smooth there was wrong for the models computed after
+  that change, which includes the whole extension (e950a5f). The cause inside MARCS is unknown.
 - **Effect on the statistics:**
 
   | part | statistic | all models | without jump models |
@@ -340,6 +343,33 @@ Results:
   | cool core | max\|ΔT\| p99 (K) | 440 | 438 |
 
   RMS over log τ −4…0 is unaffected. These models are counted per node in `gl_minus_marcs_by_node.csv` (column n_marcs_deep_jump_gt1000K), and their file names are in `marcs_deep_jump_files.txt`.
+
+### 4.1 The deep-layer jump in GiantLayers models (2026-12-15)
+- **Released grid v1 scan** (every model; jump = T(+2.0) − T(+1.8) > 1000 K and > 2.5 × [T(+1.8) − T(+1.6)]):
+  85 of 134,865 models.
+  - Cool core 32, all log g −0.5, 3800–4000 K, [M/H] ≥ +0.5. By code: e950a5f 15, 44cd93f 8, 59566f9 5, 7e484bf 3,
+    e2eabf0 1.
+  - Extension 53 (all e950a5f): log g 0 (10), 0.5 (12), 1.0 (5), 1.5 (8), 2.0 (9), 2.5 (9); metal-rich.
+  - For all models the last step has median 207 K, p99 397 K, max 2,748 K; the ratio to the previous step has p99 1.07.
+- **Bisect** on the paper validation model s5500 g+0.0 [M/H] −0.5 (args of paper-v0.1, `--start-grid none`, 40 iterations),
+  at every main merge from paper-v0.1 to 0.2.0. T at log τ 1.4 / 1.6 / 1.8 / 2.0 (MARCS 8,876 / 9,115 / 9,340 / 13,920 K):
+
+  | code | T (K) | last step |
+  |---|---|---|
+  | 4bd2d8e (paper-v0.1), 90d2397, efd76a6, f628f8f, bddcc08, 9cfe000 | 8,910 / 9,135 / 9,408 / 9,795 | 387 K |
+  | 7e484bf (PR #8), fca1bcb, e950a5f, 3d62b81, 9cb2858, 17f8465, ceaab6b (0.2.0) | 9,090 / 9,352 / 9,992 / 13,881 | 3,889 K |
+
+- **Cause confirmed:** the 0.2.0 code with `--geff-min 0.05` (the old 0.95 g cap) gives 8,910 / 9,134 / 9,408 / 9,795 K,
+  identical to paper-v0.1; with `--geff-min 0.95` (cap 0.05 g) the jump is larger (12,256 / 14,991 K at 1.8 / 2.0).
+  The log reports g_rad/g 13.65 with the 0.5 g cap and 2.04 with the old one. So the 0.5 g cap binds in the deepest,
+  radiation-pressure-dominated layers of these models, not only in the outer layers (log τ ≲ −2.5) it was meant for.
+  The upper layers are unaffected (T(−4) 3,729 K both ways).
+- **Release code vs grid:** 10 extension points where MARCS jumps, recomputed at ceaab6b (0.2.0) and at 17f8465
+  (main before the merge), with the extension run's settings: T at log τ 1.6 / 1.8 / 2.0 equals the grid's e950a5f
+  model within 1 K in all 10. So 0.2.0 reproduces the grid; it does not introduce or remove the jump.
+- Not explained: 6 flagged cool-core models are from 59566f9 and e2eabf0, which are not descendants of 7e484bf.
+- Cost: 16 core-hours (bisect 13 runs, recompute 20 runs, cap test 2 runs). Files: Tempest `runs/jumpcheck/`,
+  `grid_release_src/jumpscan.py`.
 
 ## 5. GiantLayers − MARCS (converged models paired with a converged spherical MARCS model at the same point)
 - **RMS ΔT over log τ −4…0, median / p90:**
