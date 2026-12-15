@@ -79,7 +79,7 @@ validation sph_t5000_gp0d0_zm1d00_ap0d50_cp0d00 8 8.0 9 97 epyc036 9684x,genoa,a
 validation sph_t2800_gp3d0_zp0d00_ap0d50_cp0d00 8 8.5 8 86 epyc034 9684x,genoa,amd,avx512,epyc4
 validation sph_t5000_gp1d0_zp0d00_ap0d25_cp0d00 8 8.0 9 93 epyc034 9684x,genoa,amd,avx512,epyc4
 validation sph_t3600_gp3d0_zp0d00_ap0d25_cp0d00 8 9.0 7 89 epyc002 7h12,rome,amd,epyc2
-validation sph_t5500_gp0d0_zm1d00_ap0d50_cp0d00 8 7.0 92 741 epyc034 9684x,genoa,amd,avx512,epyc4
+validation sph_t5500_gp0d0_zm1d00_ap0d50_cp0d00 8 10.0 105 1213 epyc003 7h12,rome,amd,epyc2
 validation sph_t4500_gp3d0_zp0d00_ap0d50_cp0d00 8 8.0 7 77 epyc036 9684x,genoa,amd,avx512,epyc4
 validation sph_t3600_gp1d0_zp0d00_ap0d50_cp0d00 8 9.5 10 126 epyc011 7h12,rome,amd,epyc2
 validation sph_t3000_gp2d0_zm1d00_ap0d50_cp0d00 8 11.5 12 173 epyc038 9684x,genoa,amd,avx512,epyc4
