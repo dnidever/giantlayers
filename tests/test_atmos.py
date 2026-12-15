@@ -276,3 +276,25 @@ def test_anderson_mixing_breaks_a_limit_cycle():
         plain = plain + M @ (xstar - plain)
     assert np.max(np.abs(atm.T - xstar)) < 1e-6
     assert np.max(np.abs(plain - xstar)) > 1e-2
+
+
+def test_residuals_without_linearization_match_linearize():
+    """Iterations that reuse the Jacobian compute RE and F directly; they must
+    equal the residuals that transfer.linearize returns."""
+    from giantlayers.atmos import transfer as tr
+    rng = np.random.default_rng(3)
+    n, nl = 14, 7
+    radius = np.linspace(1.3, 1.0, n) * 1e13
+    chi = rng.uniform(0.5, 2, (n, nl)) * np.logspace(-14, -8, n)[:, None]
+    eps = rng.uniform(0.5, 1, (n, nl))
+    B = np.linspace(1, 5, n)[:, None] * rng.uniform(0.8, 1.2, (n, nl))
+    f = np.full((n, nl), 1 / 3.0)
+    h = np.full(nl, 0.5)
+    J, H, _ = tr.moment_solution(radius, chi, eps, f, h, B, True)
+    w = rng.uniform(0.5, 1.5, nl)
+    kap = rng.uniform(1, 2, (n, nl))
+    z0 = np.zeros((n, nl))
+    RE, _, F, _ = tr.linearize(radius, chi, eps, kap, z0, f, h, B, z0, J, H, z0, w, True)
+    np.testing.assert_allclose(np.sum(w * kap * (J - B), axis=1), RE, rtol=1e-12,
+                               atol=1e-12 * np.abs(RE).max())
+    np.testing.assert_allclose(np.sum(w * H, axis=1), F, rtol=1e-12, atol=1e-12 * np.abs(F).max())

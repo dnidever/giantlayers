@@ -196,6 +196,7 @@ def compute_model(args):
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
+                 jacobian_reuse_dT=args.jacobian_reuse_dT, jacobian_reuse_max=args.jacobian_reuse_max,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -275,6 +276,7 @@ def compute_model(args):
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
+                 jacobian_reuse_dT=args.jacobian_reuse_dT, jacobian_reuse_max=args.jacobian_reuse_max,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
                  kappa_limit_min_tau=getattr(args, "kappa_limit_min_tau", 1e-4),
                  re_safeguard=getattr(args, "re_safeguard", True),
@@ -334,6 +336,36 @@ def compute_model(args):
         except RuntimeError as err:
             failed = err
             print(f"retry with --radius-relax {relax2} failed: {err}", flush=True)
+    geff2 = getattr(args, "geff_retry", 0.05)
+    if ((failed is not None or atm is None or not atm.converged) and spherical
+            and 0 < geff2 < args.geff_min):
+        # The g_rad cap at (1 - geff_min) g lets most radiation-pressure
+        # dominated cool giants settle, but a few warm, low-gravity models
+        # converge only with the weaker cap (e.g. 5500 K, log g 0, alpha-rich).
+        # Retry those with --geff-min GEFF_RETRY; converged models are unchanged.
+        import copy
+        import gc
+        print(f"spherical model failed ({failed or 'not converged'}); "
+              f"retrying with --geff-min {geff2}", flush=True)
+        sub = copy.copy(args)
+        sub.geff_min = geff2
+        sub.geff_retry = 0.0
+        sub.plane_parallel_fallback = False
+        sub.output = None
+        prev = atm
+        atm = None
+        gc.collect()
+        try:
+            sph = compute_model(sub)
+            if sph is not None and sph.converged:
+                atm, failed = sph, None
+                print(f"converged spherical with --geff-min {geff2}", flush=True)
+            else:
+                atm = prev
+                print(f"retry with --geff-min {geff2} did not converge", flush=True)
+        except RuntimeError as err:
+            atm = prev
+            print(f"retry with --geff-min {geff2} failed: {err}", flush=True)
     if (failed is not None and collapsed and spherical and args.logg <= 0.0
             and getattr(args, "plane_parallel_fallback", False)):
         # Metal- and carbon-rich models at log g <~ -0.3 can have a static
@@ -458,6 +490,9 @@ def main(argv=None):
                    help="keep the effective gravity g - g_rad at least this fraction of g in "
                    "hydrostatic equilibrium, i.e. cap g_rad at (1 - GEFF_MIN) g (default 0.5; "
                    "0.05 = the previous 0.95 g cap)")
+    m.add_argument("--geff-retry", type=float, default=0.05,
+                   help="if a spherical model fails with --geff-min, retry it once with this "
+                   "weaker g_rad cap (0 = off; default 0.05, the 0.95 g cap)")
     m.add_argument("--log-tau-top", type=float, default=-5.0,
                    help="outer boundary in log tau_Ross (default -5, the MARCS grid); a shallower "
                    "top drops the outer grid points and writes the model on its own grid")
@@ -468,6 +503,13 @@ def main(argv=None):
                    help="switch Anderson mixing on once the undamped step is below this (K)")
     m.add_argument("--anderson-beta", type=float, default=1.0,
                    help="Anderson mixing parameter (default 1)")
+    m.add_argument("--jacobian-reuse-dT", type=float, default=0.0,
+                   help="keep the radiative Jacobian of the last full linearization once the "
+                   "undamped step is below this (K); the residuals stay fresh, so the converged "
+                   "model is the same, and each reused iteration skips the second opacity "
+                   "evaluation and the linearization (0 = off; try 5)")
+    m.add_argument("--jacobian-reuse-max", type=int, default=3,
+                   help="rebuild the Jacobian after at most this many reused iterations in a row")
     m.add_argument("--re-tol", type=float, default=0.0,
                    help="also require max |RE residual| in the RE rows below this to converge "
                    "(default 0 = off)")
