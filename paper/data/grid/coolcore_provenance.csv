@@ -1,0 +1,16 @@
+source,code,converged_models,description
+full,59566f9,11007,stage details unknown here (Tempest folder runs/full)
+re_rerun,9cfe000,9539,stage details unknown here (Tempest folder runs/re_rerun)
+finish_re,7e484bf,1301,stage details unknown here (Tempest folder runs/finish_grid/re)
+retry3,e2eabf0,738,stage details unknown here (Tempest folder runs/retry3)
+cap_rerun,7e484bf,721,rerun with a mass ladder 1-1.5-2-3-5 Msun; 251 of these converged only above 1 Msun
+pass2,5a725d5,563,stage details unknown here (Tempest folder runs/pass2)
+finish_ladder,7e484bf,453,mass ladder; 181 converged only above 1 Msun
+sph_rerun,9aeea58,303,spherical reruns via mass ladder; all 303 above 1 Msun
+r3,368a61a,171,stage details unknown here (Tempest folder runs/r3)
+full_pilot,9239e9f,74,stage details unknown here (Tempest folder runs/full_pilot)
+seed2/seed3/seed4,7e484bf,77,started from converged models (details unknown); 50 of the 77 are above 1 Msun
+p2b,9f7ac73,9,stage details unknown here (Tempest folder runs/p2b)
+coolcore_pilot,e950a5f,1000,pilot of the final campaign (emulator v1 start)
+coolcore_full,e950a5f,59079,final campaign over the remaining points (emulator v1 start)
+coolcore_retry15_a/b/c,e950a5f,13,retry options a/b/c on the 15 final-campaign failures

@@ -91,3 +91,27 @@ def test_write_mod_reads_back(tmp_path):
     assert abs(d.abundances[25] - (ref.abundances[25] - 0.5)) < 0.011           # Fe scaled by [M/H]
     assert abs(d.abundances[7] - (ref.abundances[7] - 0.25)) < 0.011            # O by [M/H] + [α/M]
     assert abs(d.abundances[5] - (ref.abundances[5] - 0.5)) < 0.011             # C: ref + [M/H] + [C/M]
+
+
+def test_cool_network_blend(tmp_path):
+    main, _, _ = tiny_network(tmp_path)
+    (tmp_path / "c").mkdir()
+    cool, _, _ = tiny_network(tmp_path / "c")
+    with np.load(cool) as d:                    # a different cool network: shift the output mean
+        z = dict(d)
+    z["y_mean"] = z["y_mean"] + 1.0
+    np.savez(cool, **z)
+    a, c = FullEmulator(main, cool_path=False), FullEmulator(main, cool_path=cool)
+    p = np.array([[t, 1.0, 0.0, 0.0, 0.0] for t in (3000.0, 3400.0, 3550.0, 3700.0, 4500.0)])
+    d = (c.raw(p, 1.0) - a.raw(p, 1.0)).mean(1)
+    assert np.allclose(d, [1.0, 1.0, 0.5, 0.0, 0.0])
+
+
+@pytest.mark.skipif(default_path() is None, reason="no packaged full-atmosphere emulator")
+def test_packaged_cool_network_is_used():
+    e = FullEmulator()
+    assert e.cool is not None
+    p = [[3100.0, 0.5, 0.0, 0.0, 0.0], [4500.0, 2.0, 0.0, 0.0, 0.0]]
+    r, r0 = e.raw(p), FullEmulator(cool_path=False).raw(p)
+    assert not np.allclose(r[0], r0[0]) and np.allclose(r[1], r0[1])
+    assert np.all(np.isfinite(e.predict(p)["T"]))

@@ -1,0 +1,14 @@
+coolcore: max|dT| median/p90/p99/max all 62/261/440/1903 ; without MARCS deep-jump models 62/261/438/1903 ; RMS(-4..0) median/p90 14.5/100.0 (unchanged without: 14.5/100.0)
+   log g -0.5: n 3504, max|dT| p90 374 K, mean dT(+1) +6.9 K, p90 |dT(+1)| 13 K, p90 |dT(-5)| 336 K
+   log g 0: n 10180, max|dT| p90 268 K, mean dT(+1) +15.5 K, p90 |dT(+1)| 35 K, p90 |dT(-5)| 191 K
+   log g 0.5: n 14124, max|dT| p90 261 K, mean dT(+1) +14.4 K, p90 |dT(+1)| 35 K, p90 |dT(-5)| 168 K
+   log g 1: n 15360, max|dT| p90 254 K, mean dT(+1) +10.2 K, p90 |dT(+1)| 33 K, p90 |dT(-5)| 163 K
+   log g 1.5: n 15893, max|dT| p90 251 K, mean dT(+1) +5.1 K, p90 |dT(+1)| 32 K, p90 |dT(-5)| 168 K
+hge: max|dT| median/p90/p99/max all 48/102/339/2143 ; without MARCS deep-jump models 48/99/331/958 ; RMS(-4..0) median/p90 11.2/31.4 (unchanged without: 11.2/31.3)
+   log g 0: n 909, max|dT| p90 46 K, mean dT(+1) +25.9 K, p90 |dT(+1)| 35 K, p90 |dT(-5)| 29 K
+   log g 0.5: n 2320, max|dT| p90 53 K, mean dT(+1) +28.7 K, p90 |dT(+1)| 39 K, p90 |dT(-5)| 47 K
+   log g 1: n 3547, max|dT| p90 57 K, mean dT(+1) +29.9 K, p90 |dT(+1)| 42 K, p90 |dT(-5)| 49 K
+   log g 1.5: n 4750, max|dT| p90 61 K, mean dT(+1) +30.8 K, p90 |dT(+1)| 44 K, p90 |dT(-5)| 51 K
+   log g 2: n 15192, max|dT| p90 216 K, mean dT(+1) +18.2 K, p90 |dT(+1)| 41 K, p90 |dT(-5)| 153 K
+   log g 2.5: n 12996, max|dT| p90 155 K, mean dT(+1) +21.2 K, p90 |dT(+1)| 44 K, p90 |dT(-5)| 153 K
+   log g 3: n 8167, max|dT| p90 72 K, mean dT(+1) +26.4 K, p90 |dT(+1)| 46 K, p90 |dT(-5)| 59 K
