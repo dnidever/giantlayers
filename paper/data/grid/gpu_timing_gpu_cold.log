@@ -1,0 +1,14 @@
+start from the emulator /home/x51j468/giantlayers-atmos/giantlayers_034/src/giantlayers/data/atmos_emulator.npz
+/home/x51j468/giantlayers-atmos/gpu_test/venv3/lib/python3.11/site-packages/numba_cuda/numba/cuda/dispatcher.py:748: NumbaPerformanceWarning: Grid size 46 will likely result in GPU under-utilization due to low occupancy.
+  warn(errors.NumbaPerformanceWarning(msg))
+it  0 max|dT|   86.25 K at k=61  flux err 3.81e-01 (all 3.8e-01)  RE err 1.47e-03  undamped 89.97 K  damp 1.00  10s  T0 2472 T(τ=1) 4096  k0 40 kc 62  g_rad/g 0.01
+it  1 max|dT|   25.73 K at k=61  flux err 2.84e-01 (all 2.8e-01)  RE err 8.87e-04  undamped 23.78 K  damp 1.00  3s  T0 2480 T(τ=1) 4097  k0 40 kc 60  g_rad/g 0.01
+it  2 max|dT|    6.50 K at k=5  flux err 1.92e-02 (all 1.9e-02)  RE err 4.87e-04  undamped 8.70 K  damp 1.00  3s  T0 2485 T(τ=1) 4097  k0 40 kc 60  g_rad/g 0.01
+it  3 max|dT|    3.94 K at k=5  flux err 9.59e-03 (all 9.6e-03)  RE err 2.43e-04  undamped 3.94 K  damp 1.00  3s  T0 2487 T(τ=1) 4097  k0 40 kc 60  g_rad/g 0.01
+it  4 max|dT|    0.59 K at k=0  flux err 6.31e-03 (all 6.3e-03)  RE err 1.20e-04  undamped 0.59 K  damp 1.00  3s  T0 2488 T(τ=1) 4097  k0 40 kc 60  g_rad/g 0.01
+it  5 max|dT|    0.19 K at k=14  flux err 1.94e-03 (all 1.9e-03)  RE err 2.90e-05  undamped 0.19 K  damp 1.00  2s  T0 2488 T(τ=1) 4097  k0 40 kc 60  g_rad/g 0.01
+wrote gpu_cold.mod
+converged
+real 54.13
+user 48.75
+sys 5.03
