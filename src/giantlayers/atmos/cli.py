@@ -195,6 +195,7 @@ def compute_model(args):
                  limiter=args.limiter, deep_start=args.deep_start,
                  switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
+                 geff_min_deep=args.geff_min_deep, geff_split_log_tau=args.geff_split_log_tau,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
                  jacobian_reuse_dT=args.jacobian_reuse_dT, jacobian_reuse_max=args.jacobian_reuse_max,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
@@ -275,6 +276,7 @@ def compute_model(args):
                          limiter=args.limiter, deep_start=args.deep_start,
                          switch_fconv=args.switch_fconv, switch_min_tau=args.switch_min_tau,
                  re_convective=args.re_convective, re_tol=args.re_tol, anderson=args.anderson, geff_min=args.geff_min,
+                 geff_min_deep=args.geff_min_deep, geff_split_log_tau=args.geff_split_log_tau,
                  anderson_start_dT=args.anderson_start_dT, anderson_beta=args.anderson_beta,
                  jacobian_reuse_dT=args.jacobian_reuse_dT, jacobian_reuse_max=args.jacobian_reuse_max,
                  kappa_limit=getattr(args, "kappa_limit", 0.3),
@@ -458,8 +460,14 @@ def main(argv=None):
                    help="convective flux fraction above which flux equations replace RE")
     m.add_argument("--geff-min", type=float, default=0.5,
                    help="keep the effective gravity g - g_rad at least this fraction of g in "
-                   "hydrostatic equilibrium, i.e. cap g_rad at (1 - GEFF_MIN) g (default 0.5; "
-                   "0.05 = the previous 0.95 g cap)")
+                   "hydrostatic equilibrium in the outer layers, i.e. cap g_rad at (1 - GEFF_MIN) g "
+                   "above log tau_R = GEFF_SPLIT_LOG_TAU (default 0.5; 0.05 = the 0.95 g cap)")
+    m.add_argument("--geff-min-deep", type=float, default=0.05,
+                   help="the same floor below log tau_R = GEFF_SPLIT_LOG_TAU (default 0.05, a 0.95 g cap; "
+                   "set it equal to --geff-min for one cap at every depth, as in 0.2.0)")
+    m.add_argument("--geff-split-log-tau", type=float, default=0.0,
+                   help="log tau_R where the floor changes from --geff-min to --geff-min-deep "
+                   "(linear over 0.5 in log tau; default 0)")
     m.add_argument("--log-tau-top", type=float, default=-5.0,
                    help="outer boundary in log tau_Ross (default -5, the MARCS grid); a shallower "
                    "top drops the outer grid points and writes the model on its own grid")
