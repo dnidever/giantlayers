@@ -1,0 +1,15 @@
+part,stage,step,options,code,attempted,converged,core_hours,median_iterations_of_converged,notes
+coolcore,pilot,1,default; emulator v1 start; gravity continuation,e950a5f,1000,1000,185.6,,
+coolcore,full,1,default; emulator v1 start; gravity continuation,e950a5f,59094,59079,10532.9,6,first attempt 59010; continuation used by 84 (69 converged)
+coolcore,retry15,2a,--radius-relax 0.1 (60 it),e950a5f,15,2,27.4,52.5,
+coolcore,retry15,2b,--anderson 4 (60 it),e950a5f,13,5,17.1,9,
+coolcore,retry15,2c,--newton-relax 0.5 (100 it),e950a5f,8,6,9.9,47.5,
+coolcore,last2,3,8 strategies per model (emulator v2 start; Anderson 4-8; Newton relax 0.3-0.5; neighbour/chain/cycle-average starts; Eddington damping),44cd93f,2,see paper_numbers.md,see paper_numbers.md,,
+hge,pilot,1,default; emulator v1 start; gravity continuation,e950a5f,1000,999,171.8,,
+hge,pilot,2a,--radius-relax 0.1,e950a5f,1,1,,53,e0985
+hge,full,1,default; emulator v1 start; gravity continuation,e950a5f,48810,48747,9442.0,6,first attempt 48737; continuation used by 73 (10 converged); 5 not run
+hge,mac_not_run,1,default (the 5 points not run on Tempest; Mac),e950a5f,5,5,1.8,6,
+hge,mac_retry,2a,--radius-relax 0.1 (60 it; Mac; 4 of the 63 failures before the others moved to Tempest),e950a5f,4,2,9.1,43.5,the 2 unrescued went on to retry61
+hge,retry61,2a,--radius-relax 0.1 (60 it),e950a5f,61,5,182.7,57,
+hge,retry61,2b,--anderson 4 (60 it),e950a5f,56,55,12.3,8,
+hge,retry61,2c,--newton-relax 0.5 (100 it),e950a5f,1,1,0.3,13,

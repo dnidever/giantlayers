@@ -1,4 +1,4 @@
-"""Neural-network emulator of complete model atmospheres (full-atmosphere emulator v0).
+"""Neural-network emulator of complete model atmospheres (full-atmosphere emulator v1).
 
 A fully connected network maps (T_eff, log g, [M/H], [α/M], [C/M]) to every
 depth-dependent column of a MARCS-format model on the standard 56-point
@@ -7,9 +7,20 @@ Density, Mu, Vconv, Fconv/F, RHOX, lgPgas and the 32 logarithmic partial
 pressures.  It uses the same inputs as the start-guess emulator
 (:func:`giantlayers.atmos.emulator.features`), including the source flag
 (1 = GiantLayers, 0 = MARCS).  It was trained by ``tools/train_full.py`` on
-134,803 converged GiantLayers models (the cool core and the HGE extension)
-and 383,701 MARCS models, and is saved as an ``.npz`` of plain arrays, so
-evaluating it needs only numpy.
+the 134,780 converged 1 M☉ GiantLayers models of grid v1 (the cool core and
+the HGE extension; the 85 cool-core points that converged only at a higher
+mass are left out) and 383,701 MARCS models, and is saved as an ``.npz`` of
+plain arrays, so evaluating it needs only numpy.
+
+Version 1 adds a second network of the same layout trained only on models
+with T_eff ≤ 3800 K (``atmos_full_emulator_cool.npz``).  Below 3400 K the
+cool network is used; above 3700 K the main network; in between, their
+outputs are blended linearly in T_eff.  On held-out cool-core models this
+lowers the median RMS temperature error over log τ_R −4…0 below 3300 K from
+6.4 K (main network of v0) to 4.0 K, and the SynSpec normalized-flux RMS in
+the APOGEE band for 2900–3200 K from 0.0029 to 0.0014 (median) and from
+0.0205 to 0.0043 (worst of 41).  Pass ``cool_path=False`` for the main
+network alone.
 
 :meth:`FullEmulator.write_mod` writes a complete ``.mod`` file in the layout
 GiantLayers writes.  Header values that follow from the inputs are computed
@@ -53,6 +64,8 @@ THERMODYNAMICS = ["KappaRoss", "Density", "Mu", "Vconv", "Fconv/F", "RHOX"]
 LOG_COLUMNS = {"Pe", "Pg", "Prad", "KappaRoss", "Density", "RHOX"}
 _LINEAR = {"lgTau5", "Mu", "Fconv/F", "Pturb", "T", "Depth", "Vconv"}
 PACKAGED = "atmos_full_emulator.npz"
+PACKAGED_COOL = "atmos_full_emulator_cool.npz"
+BLEND = (3400.0, 3700.0)   # T_eff range over which the cool network hands over to the main one
 
 
 def forward(column, y, teff, logg):
@@ -87,10 +100,10 @@ def inverse(column, y, teff, logg):
     return y
 
 
-def default_path():
+def default_path(name=PACKAGED):
     """The packaged network, or None if the package has none."""
     from importlib.resources import files
-    packaged = files("giantlayers.data") / PACKAGED
+    packaged = files("giantlayers.data") / name
     return str(packaged) if packaged.is_file() else None
 
 
@@ -102,19 +115,48 @@ def _silu(x):
     return x / (1.0 + np.exp(-x))
 
 
-class FullEmulator:
-    """Evaluate a network saved by ``tools/train_full.py`` (default: the packaged one)."""
-
-    def __init__(self, path=None):
-        path = path or default_path()
-        if path is None:
-            raise FileNotFoundError(f"no {PACKAGED} in giantlayers.data; pass a path")
+class _Network:
+    def __init__(self, path):
         d = np.load(path)
         if "emulator_full" not in d.files:
             raise ValueError(f"{path} is not a full-atmosphere emulator file")
         n = int(d["n_layers"])
         self.weights = [d[f"W{i}"].astype(float) for i in range(n)]
         self.biases = [d[f"b{i}"].astype(float) for i in range(n)]
+        self.y_mean = d["y_mean"].astype(float)
+        self.y_std = d["y_std"].astype(float)
+        self.out_columns = [str(c) for c in d["out_cols"]]
+        self.log_tau = d["log_tau"].astype(float)
+
+    def __call__(self, x):
+        for i, (w, b) in enumerate(zip(self.weights, self.biases)):
+            x = x @ w + b
+            if i < len(self.weights) - 1:
+                x = _silu(x)
+        return x * self.y_std + self.y_mean
+
+
+class FullEmulator:
+    """Evaluate a network saved by ``tools/train_full.py`` (default: the packaged one).
+
+    ``cool_path``: a network for T_eff ≤ 3800 K blended in below 3700 K (see the
+    module notes).  Default: the packaged one when ``path`` is also the default,
+    none otherwise; ``False`` for none.
+    """
+
+    def __init__(self, path=None, cool_path=None):
+        if cool_path is None and path is None:
+            cool_path = default_path(PACKAGED_COOL)
+        path = path or default_path()
+        if path is None:
+            raise FileNotFoundError(f"no {PACKAGED} in giantlayers.data; pass a path")
+        self.network = _Network(path)
+        self.cool = _Network(cool_path) if cool_path else None
+        if self.cool is not None and (self.cool.out_columns != self.network.out_columns
+                                      or not np.array_equal(self.cool.log_tau, self.network.log_tau)):
+            raise ValueError(f"{cool_path} does not match the outputs of {path}")
+        d = np.load(path)
+        self.weights, self.biases = self.network.weights, self.network.biases
         self.y_mean = d["y_mean"].astype(float)
         self.y_std = d["y_std"].astype(float)
         self.log_tau = d["log_tau"].astype(float)
@@ -135,11 +177,13 @@ class FullEmulator:
         if source is None:
             source = np.array([self.source_for(t, g) for t, g in p[:, :2]])
         x = features(p, source, plane_parallel)
-        for i, (w, b) in enumerate(zip(self.weights, self.biases)):
-            x = x @ w + b
-            if i < len(self.weights) - 1:
-                x = _silu(x)
-        return x * self.y_std + self.y_mean
+        y = self.network(x)
+        if self.cool is not None:
+            w = np.clip((BLEND[1] - p[:, 0]) / (BLEND[1] - BLEND[0]), 0.0, 1.0)
+            k = w > 0
+            if k.any():
+                y[k] = w[k, None] * self.cool(x[k]) + (1 - w[k, None]) * y[k]
+        return y
 
     def predict(self, params, source=None, plane_parallel=0.0):
         """Physical model columns for an (n, 5) array of (Teff, log g, [M/H], [α/M], [C/M]).
@@ -191,7 +235,7 @@ class FullEmulator:
         lum = 4 * math.pi * radius**2 * SIGMA * teff**4 / L_SUN
         header = (
             f"s{teff:.0f}_g{logg:+.1f}_m1.0_t02_giantlayers-emulated_z{mh:+.2f}_a{am:+.2f}",
-            f"  {teff:.0f}.      Teff [K] GiantLayers full-atmosphere emulator v0 (not a converged model)",
+            f"  {teff:.0f}.      Teff [K] GiantLayers full-atmosphere emulator v1 (not a converged model)",
             f"  {SIGMA * teff**4:.4E} Flux [erg/cm2/s]",
             f"  {10**logg:.4E} Surface gravity [cm/s2]",
             "  2.0        Microturbulence parameter [km/s]",
