@@ -405,7 +405,7 @@ $\bullet$ $g_{\rm rad}$ capped at $0.5\,g$ above $\ltr=0$, $0.95\,g$ below};
 \node[box, below=of c1] (c2) {Anderson mixing, $m{=}4$, 60 iterations\\ \textit{60}};
 \node[box, below=of c2] (c3) {Damped Newton step ($\times0.5$), 100 iterations\\ \textit{7}};
 \node[box, below=of c3] (c4) {Other starts: emulator v2 or converged neighbour; $\teff$ continuation\\ \textit{2}};
-\node[box, below=of c4] (c5) {Higher mass (1.5--5\,$M_\odot$), then mass continuation back to $1\,M_\odot$\\ \textit{\marcs\ holes: 844 needed it; 85 stay above $1\,M_\odot$}};
+\node[box, below=of c4] (c5) {Higher mass (1.5--5\,$M_\odot$), then mass continuation back to $1\,M_\odot$\\ \textit{{\upshape\marcs} holes: 844 needed it; 85 stay above $1\,M_\odot$}};
 % arrows
 \foreach \a/\b in {start/a1, a1/gc, gc/cr, cr/gr, c1/c2, c2/c3, c3/c4, c4/c5} \draw[arr] (\a) -- node[right, cnt] {fail} (\b);
 \draw[arr, dashed] (gr) -- (pp);
