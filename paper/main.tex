@@ -265,17 +265,18 @@ The iteration needs a starting $T(\tr)$, and in cool giants the choice matters, 
 The cost is dominated by the opacity evaluation and the formal solutions. The opacity evaluation sums the 52 continuum components in one compiled kernel and reuses the chemical equilibrium from the previous iteration as a starting point. The formal solutions are computed for blocks of wavelengths at once, the opacity sums for all layers are batched, and line tables already loaded are reused across the continuation and retry solves of a model. An optional GPU backend (CUDA) evaluates the opacity sums, the transfer and the radiative Jacobian on the device, with results identical to the CPU path to within rounding. On an NVIDIA A40, a 3600\,K, $\logg=1$ model takes 3.8\,s per iteration (2.8\,s after the first), against 11.5\,s (7.8\,s) with eight CPU threads, 3.0 times faster per iteration and 2.4 times in wall time, with identical temperatures. Table~\ref{tab:timing} gives the timings of the validation runs of Section~\ref{sec:marcs}, made with eight threads on AMD EPYC nodes (7H12 and 9684X). One iteration at full resolution takes a median of 12\,s, and a model started from the template converges in a median of 9 iterations and under 3 minutes. Version 0.1 of the code took 18\,s per iteration on the same models. Sampling every second or fourth wavelength cuts the cost per iteration roughly in proportion, at the price of a few kelvin (Section~\ref{sec:sampling}).
 
 \begin{deluxetable}{lcccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Cost of the validation runs (8 threads)\label{tab:timing}}
-\tablehead{\colhead{Run} & \colhead{$N$} & \colhead{s/iteration} & \colhead{Iterations} & \colhead{Wall time (s)}}
+\tablehead{\colhead{Run} & \colhead{$N$} & \colhead{s/iter.} & \colhead{Iter.} & \colhead{Time (s)}}
 \startdata
-MARCS validation, spherical & 100 & 12.0 (7--26) & 9 (6--33) & 165 (69--508) \\
-Plane-parallel (Sect.~\ref{sec:sphpp}) & 4 & 9.0 & 5.5 & \nodata \\
-Every 2nd wavelength & 4 & 5.3 & 7 & \nodata \\
-Every 4th wavelength & 4 & 4.0 & 7.5 & \nodata \\
+\marcs\ validation & 100 & 12.0 (7--26) & 9 (6--33) & 165 (69--508) \\
+Plane-parallel & 4 & 9.0 & 5.5 & \nodata \\
+Every 2nd $\lambda$ & 4 & 5.3 & 7 & \nodata \\
+Every 4th $\lambda$ & 4 & 4.0 & 7.5 & \nodata \\
 Deep step 0.025\,dex & 4 & 16.3 & 7.5 & \nodata \\
-GPU (A40), 3600\,K, $\logg=1$ & 1 & 3.8 & \nodata & \nodata \\
+GPU (A40) & 1 & 3.8 & \nodata & \nodata \\
 \enddata
-\tablecomments{Medians, with ranges in parentheses. Timings are for AMD EPYC 7H12 and 9684X nodes, so the per-iteration times scatter by about 30\% with the node; the reference spherical runs of the four test models take 10\,s per iteration.}
+\tablecomments{Medians, with ranges in parentheses; Time is the wall time per model. The validation runs are spherical. The plane-parallel row is the test of Section~\ref{sec:sphpp}, and the GPU row a 3600\,K, $\logg=1$ model. Timings are for AMD EPYC 7H12 and 9684X nodes, so the per-iteration times scatter by about 30\% with the node; the reference spherical runs of the four test models take 10\,s per iteration.}
 \end{deluxetable}
 
 %% ====================================================================
@@ -338,18 +339,19 @@ The start decides both which solution the iteration finds and how long it takes.
 
 On models at whole $(\teff,\logg)$ nodes withheld from training, the first version of the emulator gave starts off by a median of 8.8\,K RMS (90th percentile 21\,K), against 77\,K for the interpolated start. Started from it, 50 held-out models converged in a median of 7 iterations (90th percentile 11), against 12 (27) from interpolated starts, for 44\% less computing, and none needed a gravity continuation. The converged structures agreed with those from interpolated starts to a median of 0.5\,K, so the start changes only the cost, not the answer. Each later version was trained on more \gl\ models (Table~\ref{tab:emu}). Version v2, trained on 120{,}224 \gl\ and 376{,}011 \marcs\ models, has held-out errors of 4.6\,K median and 10.8\,K at the 90th percentile at six cool nodes, and 1.6\,K (3.0\,K) at six extension nodes, against 8.9\,K (36\,K) there for v1 and 8.9\,K (25\,K) for the interpolated start. The version shipped with \gl\ 0.2 (v3) was retrained on all 134{,}780 $1\,M_\odot$ models of the final grids and 383{,}701 \marcs\ models, and reduces these errors to 4.0\,K (9.3\,K) and 1.4\,K (2.6\,K). In 140 production runs, starts from v2 instead of v1 reduced the first correction from 59 to 33\,K and the mean number of iterations from 6.5 to 5.3 at the extension nodes, with no gain in the cool core. The better start also matters beyond cost: one of the two cool-core models that resisted every rescue step from a v1 start converged in 6--9 iterations from a v2 start (Section~\ref{sec:gridfull}).
 
-\begin{deluxetable}{lcccc}
+\begin{deluxetable}{lccccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Start-guess emulator versions\label{tab:emu}}
-\tablehead{\colhead{Version} & \colhead{\gl/\marcs\ models} & \colhead{Held-out models} & \colhead{Emulator} & \colhead{Baseline}}
+\tablehead{\colhead{Ver.} & \colhead{\gl} & \colhead{\marcs} & \colhead{Test set} & \colhead{Emulator} & \colhead{Baseline}}
 \startdata
-v0 & 21{,}784 / 374{,}661 & 3{,}172 cool & 8.8 / 21.3 & 77.0 / 131.6 \\
-v1 & 77{,}758 / 374{,}703 & 7{,}290 cool & 4.6 / 11.6 & 49.6 / 144.9 \\
-v2 & 120{,}224 / 376{,}011 & 7{,}290 cool & 4.6 / 10.8 & 49.6 / 144.9 \\
-v2 & & 7{,}289 extension & 1.6 / 3.0 & 8.9 / 24.8 \\
-v3 & 134{,}780 / 383{,}701 & 7{,}290 cool & 4.0 / 9.3 & 49.6 / 144.9 \\
-v3 & & 7{,}290 extension & 1.4 / 2.6 & 8.9 / 24.8 \\
+v0 & 21{,}784 & 374{,}661 & cool & 8.8 / 21.3 & 77.0 / 131.6 \\
+v1 & 77{,}758 & 374{,}703 & cool & 4.6 / 11.6 & 49.6 / 144.9 \\
+v2 & 120{,}224 & 376{,}011 & cool & 4.6 / 10.8 & 49.6 / 144.9 \\
+   &  &  & ext. & 1.6 / 3.0 & 8.9 / 24.8 \\
+v3 & 134{,}780 & 383{,}701 & cool & 4.0 / 9.3 & 49.6 / 144.9 \\
+   &  &  & ext. & 1.4 / 2.6 & 8.9 / 24.8 \\
 \enddata
-\tablecomments{Median / 90th percentile of the RMS temperature error (K) over $-4\le\ltr\le0$, at whole $(\teff,\logg)$ nodes withheld from training. The baseline is the interpolated (inverse-distance-weighted) start on the same models.}
+\tablecomments{The \gl\ and \marcs\ columns give the number of training models. The emulator and baseline columns give the median / 90th percentile of the RMS temperature error (K) over $-4\le\ltr\le0$, at whole $(\teff,\logg)$ nodes withheld from training: 7{,}290 cool-core models (3{,}172 for v0) and 7{,}290 extension models (7{,}289 for v2). The baseline is the interpolated (inverse-distance-weighted) start on the same models.}
 \end{deluxetable}
 
 \paragraph{Continuation.} Where a start still fails, \gl\ converges the same model at $\logg+0.5$ (and $+1.0$) and restarts from it. The final rungs of the ladder generalize this to the other parameters: the hardest grid points were started from the converged model of a neighbouring grid point (Section~\ref{sec:gridholes}), the last cool-core point was reached by stepping down in $\teff$ in steps of 15--25\,K at fixed composition (Section~\ref{sec:gridfull}), and models that converged only at a higher mass were brought to $1\,M_\odot$ by stepping down in mass (Section~\ref{sec:collapse}). A continuation in small steps keeps each start within the basin of convergence of the Newton iteration, at the cost of a few extra models.
