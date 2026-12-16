@@ -365,10 +365,60 @@ The higher mass is not always needed, because many of these models do have a $1\
 
 A third option, recomputing the model in plane-parallel geometry, converges most collapsing models but misrepresents the structure of these extended atmospheres: spherical models are 260--380\,K cooler than plane-parallel ones at $\ltr=-4$ in this regime. It remains available as an option but is not used for the grid.
 
+\begin{figure*}[tbp]
+\centering
+\begin{tikzpicture}[node distance=0.30cm and 0.9cm, font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, text width=4.3cm, inner sep=3pt, fill=gray!6},
+  opt/.style={box, dashed, fill=white},
+  io/.style={draw, align=center, text width=4.3cm, inner sep=3pt, fill=blue!6},
+  ok/.style={draw, align=center, inner sep=3pt, fill=green!8},
+  head/.style={align=center, text width=5.2cm, font=\footnotesize\bfseries},
+  cnt/.style={font=\scriptsize\itshape, text=black!70},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  side/.style={-{Stealth[length=4pt]}, thick, green!40!black}]
+% ---- column 1: safeguards inside every iteration
+\node[head] (h1) {(a) Inside every iteration};
+\node[box, below=0.25cm of h1, align=left, text width=4.6cm, fill=orange!6] (safe) {\raggedright
+\textbf{Step control}\\[1pt]
+$\bullet$ Hybrid limiter: global scaling ${\ge}0.3$, then 5\% per layer\\
+$\bullet$ Opacity-sensitivity limiter, $|\Delta\ln T|\le0.3/|\partial\ln\kappa_P/\partial\ln T|$\\
+$\bullet$ Damping of layers whose correction flips sign\\[3pt]
+\textbf{Jacobian}\\[1pt]
+$\bullet$ Top-layer safeguard ($\ltr=-5$ to $-3.4$)\\
+$\bullet$ $\chi$-response term ($\tr<10^{-2}$, $\logg\le1.5$); dropped if the undamped step stays ${>}1000$\,K\\[3pt]
+\textbf{Equations}\\[1pt]
+$\bullet$ RE/flux split moves only upward (2\% threshold)\\
+$\bullet$ No convective flux in the RE rows above $\tr=10^{-3}$\\
+$\bullet$ Inward integration of the convection zone\\
+$\bullet$ $g_{\rm rad}$ capped at $0.5\,g$ above $\ltr=0$, $0.95\,g$ below};
+% ---- column 2: automatic retries of one run
+\node[head, right=0.3cm of h1] (h2) {(b) Automatic retries in one run};
+\node[io, below=0.25cm of h2] (start) {Emulator start $T(\tr)$};
+\node[box, below=of start] (a1) {First attempt (${\le}40$ iterations)\\ \textit{108{,}751 models}};
+\node[box, below=of a1] (gc) {Gravity continuation: converge at $\logg+0.5$ (then $+1.0$) and restart from it\\ \textit{79}};
+\node[box, below=of gc] (cr) {Collapse retry: radius update relaxed by 0.1 instead of 0.3 (only after a collapse)};
+\node[box, below=of cr] (gr) {$g_{\rm rad}$-cap retry: $0.95\,g$ at all depths};
+\node[opt, below=of gr] (pp) {Plane-parallel fallback\\ (opt-in; not used for the grids)};
+% ---- column 3: grid-campaign ladder
+\node[head, right=0.3cm of h2] (h3) {(c) Grid-campaign ladder};
+\node[box, below=0.25cm of h3] (c1) {Radius relaxation 0.1, 60 iterations\\ \textit{10}};
+\node[box, below=of c1] (c2) {Anderson mixing, $m{=}4$, 60 iterations\\ \textit{60}};
+\node[box, below=of c2] (c3) {Damped Newton step ($\times0.5$), 100 iterations\\ \textit{7}};
+\node[box, below=of c3] (c4) {Other starts: emulator v2 or converged neighbour; $\teff$ continuation\\ \textit{2}};
+\node[box, below=of c4] (c5) {Higher mass (1.5--5\,$M_\odot$), then mass continuation back to $1\,M_\odot$\\ \textit{\marcs\ holes: 844 needed it; 85 stay above $1\,M_\odot$}};
+% arrows
+\foreach \a/\b in {start/a1, a1/gc, gc/cr, cr/gr, c1/c2, c2/c3, c3/c4, c4/c5} \draw[arr] (\a) -- node[right, cnt] {fail} (\b);
+\draw[arr, dashed] (gr) -- (pp);
+\draw[arr] (gr.east) -- node[below, cnt] {fail} ++(0.45,0) |- (c1.west);
+\end{tikzpicture}
+\caption{How \gl\ converges hard models. Every step ends the sequence as soon as a model meets the convergence criteria of Section~\ref{sec:convergence}. (a) Safeguards applied in every iteration of every model (Sections~\ref{sec:numerics} and \ref{sec:difficulties}). (b) Retries made automatically by a single \texttt{giantlayers-atmos model} run. (c) The fixed retries used for the grids (Section~\ref{sec:ladder}), applied in order to models that fail (b). Italic numbers are the models of the two complete grids (cool core and extension, 108{,}909 models in their final campaigns) that first converged at that step (Table~\ref{tab:ladder}); the collapse and $g_{\rm rad}$-cap retries are counted with the step that called them. The mass step is from the \marcs-hole campaign (Section~\ref{sec:collapse}).}
+\label{fig:ladder}
+\end{figure*}
+
 \subsection{The escalation ladder}
 \label{sec:ladder}
 
-In production, each model is first attempted with the default options and an emulator start, with gravity continuation if that fails. Failures are then retried with fixed options in turn, stopping at the first that converges: under-relaxation of the radius by 0.1 (60 iterations), Anderson mixing with $m=4$ (60 iterations), and a Newton step damped by 0.5 (100 iterations). A model passes only by meeting the standard convergence criteria. Table~\ref{tab:ladder} gives the outcome for the final campaigns of the two complete grids. In both, 99.8--99.9\% of models converged at the first attempt, in a median of 6 iterations (90th percentile 9--10) and 0.165 core-hours. The order of the ladder was fixed before Anderson mixing had been tested at scale; in hindsight it should come first, since it converged almost every model that reached it at a fifteenth of the cost of radius relaxation.
+Figure~\ref{fig:ladder} summarizes how these remedies combine. In production, each model is first attempted with the default options and an emulator start, with gravity continuation if that fails. Failures are then retried with fixed options in turn, stopping at the first that converges: under-relaxation of the radius by 0.1 (60 iterations), Anderson mixing with $m=4$ (60 iterations), and a Newton step damped by 0.5 (100 iterations). A model passes only by meeting the standard convergence criteria. Table~\ref{tab:ladder} gives the outcome for the final campaigns of the two complete grids. In both, 99.8--99.9\% of models converged at the first attempt, in a median of 6 iterations (90th percentile 9--10) and 0.165 core-hours. The order of the ladder was fixed before Anderson mixing had been tested at scale; in hindsight it should come first, since it converged almost every model that reached it at a fifteenth of the cost of radius relaxation.
 
 \begin{deluxetable}{lcc}
 \tablecaption{Escalation ladder in the final grid campaigns\label{tab:ladder}}
