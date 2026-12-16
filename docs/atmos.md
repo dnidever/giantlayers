@@ -58,8 +58,18 @@ giantlayers-atmos model --teff 4000 --logg 1.5 --mass 1 --tables tables \
 * `--mass 0` gives a plane-parallel model.
 * `--abundances` takes a JSON mixture or a MARCS `.mod`, which reuses its abundances; the default is GS98.
 * `--set C=8.2` overrides single elements.
-* The start is a built-in line-blanketed T(τ)/T_eff template (3000, 3500 and 4500 K templates blended by T_eff, and a carbon-star template when C/O > 1); `--start model.mod` uses another model, scaled to the new T_eff.
-* An iteration takes about 30 s with the full grid on four cores, and models converge in 5–10 iterations.
+* The default start is the packaged neural-network emulator (`--start-grid auto`; see [Emulators](emulators.md)).
+    * `--start-grid none` uses the built-in line-blanketed T(τ)/T_eff templates. These are the 3000, 3500 and 4500 K templates blended by T_eff, plus a carbon-star template when C/O > 1.
+    * `--start model.mod` uses another model, scaled to the new T_eff.
+* With eight threads, an iteration takes about 12 s at full resolution. Models converge in a median of 6 iterations from the emulator start, or 9 from the template.
+* `--tolerance` (default 0.5 K) and `--iterations` (default 40) set the convergence tolerance and the iteration limit. For hard models, see [Converging hard models](convergence.md).
+* Other model options:
+    * `--resolution` (default 20 000): the sampling resolving power.
+    * `--mlt-alpha` (default 1.5): the mixing length.
+    * `--deep-step` (default 0.05): the log τ spacing below log τ = 0.5 during the iteration.
+    * `--native-grid`: write the computation grid instead of resampling onto the MARCS grid.
+    * `--scale-species SPECIES=FACTOR`: a diagnostic that scales one species' line opacity.
+* `giantlayers-atmos startgrid MODELS... --output index.npz` builds an interpolation index for `--start-grid`. `--exclude FILE` skips the files named in FILE.
 
 From Python:
 
@@ -100,6 +110,8 @@ the line tables on the first run. Later runs memory-map it, so loading the
 tables takes about 0.01 s instead of about 9 s. Runs on the same node then
 share one copy of the 1.4 GB of tables instead of each holding its own. The
 cache is rebuilt automatically when the table files change.
+
+On an NVIDIA A40, `--gpu` runs a 3600 K, log g 1 model at 3.8 s per iteration (2.8 s after the first), against 11.5 s (7.8 s) with eight CPU threads. That is 3.0 times faster per iteration and 2.4 times in wall time, with identical temperatures.
 
 `--gpu` computes the line and continuum opacity sums, the radiative
 transfer and its linearization (the radiative part of the Jacobian) on an
@@ -191,26 +203,33 @@ The 3500 / 1.0, [C/M] = +0.5 model (C/O = 1.7) now converges in 5 iterations fro
 
 ## Validation on 100 APOGEE MARCS models
 
-The models span T_eff 2800–5500 K, log g 0–3, [M/H] +0.5 to −2.5, and alpha and carbon variants. They were run with version `paper-v0.1` at full resolution and 8 threads, from the built-in template, with up to 40 iterations, a 2 K tolerance and the default solver options. Differences are GL − MARCS at the MARCS depth points.
+The models span T_eff 2800–5500 K, log g 0–3 and [M/H] +0.5 to −2.5, with alpha and carbon variants.
+They were run with giantlayers 0.2.1 (tag `paper-v0.2`) at full resolution and 8 threads, from the built-in template (`--start-grid none`), with the default options: tolerance 0.5 K and up to 40 iterations.
+Eight of the points (all at log g 0 with scaled-solar mixtures) are holes in the APOGEE MARCS grid, filled there with a neighbour of different composition.
+They count for convergence but are left out of the comparison, which therefore uses 92 models.
+Differences are GL − MARCS at the MARCS depth points.
 
-- **Converged:** 100 of 100, in a median of 10 iterations (6–34), 18 s per iteration and about 4 minutes per model.
-- **Flux:** at convergence the flux error below the split has a median of 0.07% (max 0.5%), and the total flux is constant to 0.75% at every depth with τ ≥ 10⁻³.
+- **Converged:** 100 of 100, in a median of 9 iterations (range 6–33). An iteration takes a median of 12 s, and a model under 3 minutes.
+- **Flux:** at convergence, the flux error below the split has a median of 0.09% (max 0.5%). The total flux is constant to 0.75% at every depth with τ ≥ 10⁻³.
 
 | Group (log τ −4…0) | n | Median RMS | Max RMS | Median Δlog Pg | Median ΔT at log τ −5 |
 |---|---|---|---|---|---|
-| All | 100 | 13.2 K | 51.6 K | +0.009 | −15 K |
-| 2800–3300 K | 39 | 20.1 K | 51.6 K | +0.026 | +25 K |
-| 3600–4000 K | 22 | 8.3 K | 25.0 K | +0.008 | −15 K |
-| 4500–5000 K | 27 | 8.6 K | 21.7 K | +0.007 | −22 K |
-| 5500 K | 12 | 9.1 K | 28.5 K | +0.001 | −38 K |
+| All | 92 | 12.9 K | 51.7 K | +0.009 | −16 K |
+| 2800–3300 K | 36 | 20.3 K | 51.7 K | +0.022 | +24 K |
+| 3600–4000 K | 21 | 8.2 K | 23.9 K | +0.008 | −16 K |
+| 4500–5000 K | 24 | 9.2 K | 21.7 K | +0.007 | −22 K |
+| 5500 K | 11 | 10.0 K | 28.5 K | +0.000 | −43 K |
 
-Over log τ 0…2 the median RMS is 28 K, from the onset of convection. The per-model data and plots are in `paper/data/paper-data` and `paper/figures`.
+Over log τ 0…2 the median RMS is 28 K, which comes from the onset of convection.
+In the two 5500 K, log g 0 models, MARCS jumps from about 9300 to 13 900 K between log τ 1.8 and 2.0, while GiantLayers stays smooth.
+The per-model data and plots are in `paper/data/paper-data-v0.2.1` and `paper/figures`.
+Earlier versions are in `paper/data/paper-data` (`paper-v0.1`) and `paper-data-v0.2`.
 
 ### Solver options
 
 - **Convection in the RE rows (default):** the radiative-equilibrium rows include the convective flux divergence, Σ w κ (J − B) = (1/ρ) dH_conv/dr, and convection moves the RE/flux split up only where it carries more than 2% of the flux (`--switch-fconv 0.02`, never above τ = 10⁻³). Before this, a weak convective layer near τ ≈ 0.01 in metal-poor and carbon-rich cool giants pulled the split up and stalled the iteration. On the 52 models that still failed this converges 32, with the total flux within 0.7% at every depth; all 100 validation models converge, at a cost of +0.6 K in the median RMS against MARCS (largest change 59 K in log τ −4…0). `--no-re-convective --switch-fconv 0.001` restores the old behaviour. Convective flux at interfaces above τ = 10⁻³ (`--switch-min-tau`) is left out of these rows: there MLT gives tiny, intermittent fluxes (10⁻⁵–10⁻³ of the total) whose divergence, divided by the low density, outweighed the radiative terms by 3–4 orders of magnitude and held the top layers 20–37% out of radiative equilibrium (and up to a few hundred K too warm at log τ ≈ −5) while the model still passed the step-size test. `--re-tol` optionally adds the RE residual to the convergence test.
 - **Convergence test:** max |ΔT| and the undamped step below the tolerance, the flux error below the split under 0.5%, and the total (radiative plus convective) flux error under 2% at every depth with τ ≥ 10⁻³. MLT blips in the outermost layers are ignored, as in the split.
-- **Interpolated start:** `--start-grid INDEX` starts from the inverse-distance-weighted mean T(τ) of the 6 nearest converged models in (T_eff, log g, [M/H], [α/M], [C/M]); build an index with `giantlayers-atmos startgrid MODELS... --output index.npz`. The default `auto` uses the index shipped with the package (21 988 of our converged models: every converged point of the 24 956 low-gravity APOGEE MARCS failures at T_eff ≤ 4000 K, log g ≤ 1.5, plus earlier models out to 8000 K and log g 5.5) (`none` forces the template). Continuation still applies if the interpolated start fails.
+- **Interpolated start:** `--start-grid INDEX` starts from the inverse-distance-weighted mean T(τ) of the 6 nearest converged models in (T_eff, log g, [M/H], [α/M], [C/M]); build an index with `giantlayers-atmos startgrid MODELS... --output index.npz`. The default `auto` uses the packaged start-guess emulator ([Emulators](emulators.md)), and falls back to the packaged index (21 988 of our converged models: every converged point of the 24 956 low-gravity APOGEE MARCS failures at T_eff ≤ 4000 K, log g ≤ 1.5, plus earlier models out to 8000 K and log g 5.5) (`none` forces the template). Continuation still applies if the interpolated start fails.
 - **Continuation:** if a model fails or stalls from the template, `giantlayers-atmos model` converges the same model at log g + 0.5 (`--continuation`, default 2 levels) and restarts from it. In cool, very low-gravity models the template is too hot in the upper layers, and the iteration can stall around a spurious warm bump. Restarting from a converged neighbour removed most of these stalls, and different starts converged to the same structure within 5 K.
 - **Optical-depth response in the Jacobian (default at log g ≤ 1.5):** heating a layer raises its χ_λ/χ_R, which shifts the optical-depth scale and J in the layers above and below it. Without this term the RE Jacobian under-predicted the upward coupling 3–6× in cool molecular top layers, the Newton step overshot, and the top ~14 layers fell into an exact limit cycle (period 5–7). With the term (for τ_R < 10⁻², `--chi-jacobian-tau`) the Jacobian matches finite differences to ~5%, and 11 of 11 models that had cycled converge spherically in 13–33 iterations. At all depths it made spherical models near-singular around log τ −1, so it is limited to the outer layers; if the undamped step still stays above 1000 K for iterations 1–3 (one warm metal-poor validation model, where the term nearly cancels along one direction), it is dropped for that attempt. It changes the 100 validation models by ≤ 0.3 K (one 7.9 K at log τ −5), but doubles the iterations of three cool metal-poor dwarfs, hence the log g limit. `--no-chi-jacobian` turns it off.
 - **Collapse retry (default):** a spherical model whose depth scale collapses is first retried with stronger under-relaxation of the r(τ) updates (`--collapse-relax 0.1`, against the normal `--radius-relax 0.3`). The collapses are mostly the depth-scale update overshooting in extended models: 0.1 converged 2 of 3 test collapses spherically, and changed the 100 validation models by at most 1.9 K, but costs about 2 extra iterations and slows some log g −0.5 models, so it is used only after a collapse.
@@ -219,7 +238,7 @@ Over log τ 0…2 the median RMS is 28 K, from the onset of convection. The per-
 
 - Warm low-gravity models (T_eff > 4500 K, log g < 1) blend in a 5000 K, log g 0 starting template. Their outer layers are cooler relative to T_eff, and from the 4500 K, log g 2 template, 5000/0.0 settled about 900 K too hot there. The convection-zone integration also damps layers whose change flips sign.
 - The chemistry is extrapolated to 20 000 K (`Thermochemistry(extend_to=...)`): partition functions as power laws, molecular log K_p linearly in 1/T, with no second ions. In the 5500/0.0 references, T jumps from 9340 K at log τ 1.8 to 13 920 K at log τ 2 while P_g falls inward. Gas plus radiation pressure stays smooth there, so the point is consistent with hydrostatic equilibrium, and our shallower gradient in that layer is a real, still-open difference. Down to log τ 1.4 we agree to about 70 K.
-- Speed: one full-resolution iteration takes about 30 s on four cores. The 52 continuum components are summed in a single Numba kernel, and the chemistry warm-starts from the previous solution at the same temperature.
+- Speed: one full-resolution iteration takes about 12 s with eight threads (about 30 s on four cores in early versions). The 52 continuum components are summed in a single Numba kernel, and the chemistry warm-starts from the previous solution at the same temperature.
 
 - `--limiter hybrid` (default): the Newton step is scaled globally, but never below 0.3. Layers that still exceed the 5% limit are clipped one by one. `global` was the old behaviour.
 - `--kappa-limit C` (default 0.3; 0 turns it off): each layer's step is also kept below C / |d ln κ_P / d ln T|, where κ_P is the Planck-weighted absorption. In carbon-rich cool giants C3 carries 20–45% of the absorption near τ = 0.01, and its opacity falls as T^−25 to T^−70 above about 2050 K as it dissociates. A layer that overshoots past 2000 K loses its C3 and runs away to a hot shelf near 3500 K; this limiter keeps the Newton step in the linear regime there. H2O (and OH, TiO) dissociation near 1800-2400 K does the same in metal-rich carbon-normal models. It converged 6 of 8 carbon-rich stalls that failed before (0 of 8 without it); on the 100 validation models it changes T by at most 1 K, with the same RMS against MARCS and about 30% less wall time.
@@ -230,6 +249,8 @@ Over log τ 0…2 the median RMS is 28 K, from the onset of convection. The per-
 - Layers whose correction changes sign are damped individually.
 
 ## Models MARCS did not converge
+
+This was an early test, made with development code before 0.1.0 and a 2 K tolerance. For the final calculation of every missing point and the complete GiantLayers grids, see [Model grids](grids.md) and [Converging hard models](convergence.md).
 
 The APOGEE MARCS grid has 90 149 failed points out of 473 850. A random sample of 500 of them, plus 60 models just beyond the grid edges, was computed with the default options.
 

@@ -2,10 +2,10 @@
 
 ## Install from PyPI
 
-GiantLayers requires Python 3.9 or later. The current release is an alpha.
+GiantLayers requires Python 3.9 or later. This page covers the knot-fitting `giantlayers` command; for MARCS-like models use `giantlayers-atmos`, described in [Opacity-sampling solver](atmos.md).
 
 ```sh
-python -m pip install --pre giantlayers
+python -m pip install giantlayers
 giantlayers --help
 ```
 
