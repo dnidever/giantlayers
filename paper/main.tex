@@ -27,7 +27,7 @@
 \newcommand{\todo}[1]{\textcolor{blue}{[TODO: #1]}}
 
 \shorttitle{GiantLayers}
-\shortauthors{Nidever}
+\shortauthors{Nidever et al.}
 
 \begin{document}
 
@@ -265,17 +265,18 @@ The iteration needs a starting $T(\tr)$, and in cool giants the choice matters, 
 The cost is dominated by the opacity evaluation and the formal solutions. The opacity evaluation sums the 52 continuum components in one compiled kernel and reuses the chemical equilibrium from the previous iteration as a starting point. The formal solutions are computed for blocks of wavelengths at once, the opacity sums for all layers are batched, and line tables already loaded are reused across the continuation and retry solves of a model. An optional GPU backend (CUDA) evaluates the opacity sums, the transfer and the radiative Jacobian on the device, with results identical to the CPU path to within rounding. On an NVIDIA A40, a 3600\,K, $\logg=1$ model takes 3.8\,s per iteration (2.8\,s after the first), against 11.5\,s (7.8\,s) with eight CPU threads, 3.0 times faster per iteration and 2.4 times in wall time, with identical temperatures. Table~\ref{tab:timing} gives the timings of the validation runs of Section~\ref{sec:marcs}, made with eight threads on AMD EPYC nodes (7H12 and 9684X). One iteration at full resolution takes a median of 12\,s, and a model started from the template converges in a median of 9 iterations and under 3 minutes. Version 0.1 of the code took 18\,s per iteration on the same models. Sampling every second or fourth wavelength cuts the cost per iteration roughly in proportion, at the price of a few kelvin (Section~\ref{sec:sampling}).
 
 \begin{deluxetable}{lcccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Cost of the validation runs (8 threads)\label{tab:timing}}
-\tablehead{\colhead{Run} & \colhead{$N$} & \colhead{s/iteration} & \colhead{Iterations} & \colhead{Wall time (s)}}
+\tablehead{\colhead{Run} & \colhead{$N$} & \colhead{s/iter.} & \colhead{Iter.} & \colhead{Time (s)}}
 \startdata
-MARCS validation, spherical & 100 & 12.0 (7--26) & 9 (6--33) & 165 (69--508) \\
-Plane-parallel (Sect.~\ref{sec:sphpp}) & 4 & 9.0 & 5.5 & \nodata \\
-Every 2nd wavelength & 4 & 5.3 & 7 & \nodata \\
-Every 4th wavelength & 4 & 4.0 & 7.5 & \nodata \\
+\marcs\ validation & 100 & 12.0 (7--26) & 9 (6--33) & 165 (69--508) \\
+Plane-parallel & 4 & 9.0 & 5.5 & \nodata \\
+Every 2nd $\lambda$ & 4 & 5.3 & 7 & \nodata \\
+Every 4th $\lambda$ & 4 & 4.0 & 7.5 & \nodata \\
 Deep step 0.025\,dex & 4 & 16.3 & 7.5 & \nodata \\
-GPU (A40), 3600\,K, $\logg=1$ & 1 & 3.8 & \nodata & \nodata \\
+GPU (A40) & 1 & 3.8 & \nodata & \nodata \\
 \enddata
-\tablecomments{Medians, with ranges in parentheses. Timings are for AMD EPYC 7H12 and 9684X nodes, so the per-iteration times scatter by about 30\% with the node; the reference spherical runs of the four test models take 10\,s per iteration.}
+\tablecomments{Medians, with ranges in parentheses; Time is the wall time per model. The validation runs are spherical. The plane-parallel row is the test of Section~\ref{sec:sphpp}, and the GPU row a 3600\,K, $\logg=1$ model. Timings are for AMD EPYC 7H12 and 9684X nodes, so the per-iteration times scatter by about 30\% with the node; the reference spherical runs of the four test models take 10\,s per iteration.}
 \end{deluxetable}
 
 %% ====================================================================
@@ -338,18 +339,19 @@ The start decides both which solution the iteration finds and how long it takes.
 
 On models at whole $(\teff,\logg)$ nodes withheld from training, the first version of the emulator gave starts off by a median of 8.8\,K RMS (90th percentile 21\,K), against 77\,K for the interpolated start. Started from it, 50 held-out models converged in a median of 7 iterations (90th percentile 11), against 12 (27) from interpolated starts, for 44\% less computing, and none needed a gravity continuation. The converged structures agreed with those from interpolated starts to a median of 0.5\,K, so the start changes only the cost, not the answer. Each later version was trained on more \gl\ models (Table~\ref{tab:emu}). Version v2, trained on 120{,}224 \gl\ and 376{,}011 \marcs\ models, has held-out errors of 4.6\,K median and 10.8\,K at the 90th percentile at six cool nodes, and 1.6\,K (3.0\,K) at six extension nodes, against 8.9\,K (36\,K) there for v1 and 8.9\,K (25\,K) for the interpolated start. The version shipped with \gl\ 0.2 (v3) was retrained on all 134{,}780 $1\,M_\odot$ models of the final grids and 383{,}701 \marcs\ models, and reduces these errors to 4.0\,K (9.3\,K) and 1.4\,K (2.6\,K). In 140 production runs, starts from v2 instead of v1 reduced the first correction from 59 to 33\,K and the mean number of iterations from 6.5 to 5.3 at the extension nodes, with no gain in the cool core. The better start also matters beyond cost: one of the two cool-core models that resisted every rescue step from a v1 start converged in 6--9 iterations from a v2 start (Section~\ref{sec:gridfull}).
 
-\begin{deluxetable}{lcccc}
+\begin{deluxetable}{lccccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Start-guess emulator versions\label{tab:emu}}
-\tablehead{\colhead{Version} & \colhead{\gl/\marcs\ models} & \colhead{Held-out models} & \colhead{Emulator} & \colhead{Baseline}}
+\tablehead{\colhead{Ver.} & \colhead{\gl} & \colhead{\marcs} & \colhead{Test set} & \colhead{Emulator} & \colhead{Baseline}}
 \startdata
-v0 & 21{,}784 / 374{,}661 & 3{,}172 cool & 8.8 / 21.3 & 77.0 / 131.6 \\
-v1 & 77{,}758 / 374{,}703 & 7{,}290 cool & 4.6 / 11.6 & 49.6 / 144.9 \\
-v2 & 120{,}224 / 376{,}011 & 7{,}290 cool & 4.6 / 10.8 & 49.6 / 144.9 \\
-v2 & & 7{,}289 extension & 1.6 / 3.0 & 8.9 / 24.8 \\
-v3 & 134{,}780 / 383{,}701 & 7{,}290 cool & 4.0 / 9.3 & 49.6 / 144.9 \\
-v3 & & 7{,}290 extension & 1.4 / 2.6 & 8.9 / 24.8 \\
+v0 & 21{,}784 & 374{,}661 & cool & 8.8 / 21.3 & 77.0 / 131.6 \\
+v1 & 77{,}758 & 374{,}703 & cool & 4.6 / 11.6 & 49.6 / 144.9 \\
+v2 & 120{,}224 & 376{,}011 & cool & 4.6 / 10.8 & 49.6 / 144.9 \\
+   &  &  & ext. & 1.6 / 3.0 & 8.9 / 24.8 \\
+v3 & 134{,}780 & 383{,}701 & cool & 4.0 / 9.3 & 49.6 / 144.9 \\
+   &  &  & ext. & 1.4 / 2.6 & 8.9 / 24.8 \\
 \enddata
-\tablecomments{Median / 90th percentile of the RMS temperature error (K) over $-4\le\ltr\le0$, at whole $(\teff,\logg)$ nodes withheld from training. The baseline is the interpolated (inverse-distance-weighted) start on the same models.}
+\tablecomments{The \gl\ and \marcs\ columns give the number of training models. The emulator and baseline columns give the median / 90th percentile of the RMS temperature error (K) over $-4\le\ltr\le0$, at whole $(\teff,\logg)$ nodes withheld from training: 7{,}290 cool-core models (3{,}172 for v0) and 7{,}290 extension models (7{,}289 for v2). The baseline is the interpolated (inverse-distance-weighted) start on the same models.}
 \end{deluxetable}
 
 \paragraph{Continuation.} Where a start still fails, \gl\ converges the same model at $\logg+0.5$ (and $+1.0$) and restarts from it. The final rungs of the ladder generalize this to the other parameters: the hardest grid points were started from the converged model of a neighbouring grid point (Section~\ref{sec:gridholes}), the last cool-core point was reached by stepping down in $\teff$ in steps of 15--25\,K at fixed composition (Section~\ref{sec:gridfull}), and models that converged only at a higher mass were brought to $1\,M_\odot$ by stepping down in mass (Section~\ref{sec:collapse}). A continuation in small steps keeps each start within the basin of convergence of the Newton iteration, at the cost of a few extra models.
@@ -365,10 +367,60 @@ The higher mass is not always needed, because many of these models do have a $1\
 
 A third option, recomputing the model in plane-parallel geometry, converges most collapsing models but misrepresents the structure of these extended atmospheres: spherical models are 260--380\,K cooler than plane-parallel ones at $\ltr=-4$ in this regime. It remains available as an option but is not used for the grid.
 
+\begin{figure*}[tbp]
+\centering
+\begin{tikzpicture}[node distance=0.30cm and 0.9cm, font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, text width=4.3cm, inner sep=3pt, fill=gray!6},
+  opt/.style={box, dashed, fill=white},
+  io/.style={draw, align=center, text width=4.3cm, inner sep=3pt, fill=blue!6},
+  ok/.style={draw, align=center, inner sep=3pt, fill=green!8},
+  head/.style={align=center, text width=5.2cm, font=\footnotesize\bfseries},
+  cnt/.style={font=\scriptsize\itshape, text=black!70},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  side/.style={-{Stealth[length=4pt]}, thick, green!40!black}]
+% ---- column 1: safeguards inside every iteration
+\node[head] (h1) {(a) Inside every iteration};
+\node[box, below=0.25cm of h1, align=left, text width=4.6cm, fill=orange!6] (safe) {\raggedright
+\textbf{Step control}\\[1pt]
+$\bullet$ Hybrid limiter: global scaling ${\ge}0.3$, then 5\% per layer\\
+$\bullet$ Opacity-sensitivity limiter, $|\Delta\ln T|\le0.3/|\partial\ln\kappa_P/\partial\ln T|$\\
+$\bullet$ Damping of layers whose correction flips sign\\[3pt]
+\textbf{Jacobian}\\[1pt]
+$\bullet$ Top-layer safeguard ($\ltr=-5$ to $-3.4$)\\
+$\bullet$ $\chi$-response term ($\tr<10^{-2}$, $\logg\le1.5$); dropped if the undamped step stays ${>}1000$\,K\\[3pt]
+\textbf{Equations}\\[1pt]
+$\bullet$ RE/flux split moves only upward (2\% threshold)\\
+$\bullet$ No convective flux in the RE rows above $\tr=10^{-3}$\\
+$\bullet$ Inward integration of the convection zone\\
+$\bullet$ $g_{\rm rad}$ capped at $0.5\,g$ above $\ltr=0$, $0.95\,g$ below};
+% ---- column 2: automatic retries of one run
+\node[head, right=0.3cm of h1] (h2) {(b) Automatic retries in one run};
+\node[io, below=0.25cm of h2] (start) {Emulator start $T(\tr)$};
+\node[box, below=of start] (a1) {First attempt (${\le}40$ iterations)\\ \textit{108{,}751 models}};
+\node[box, below=of a1] (gc) {Gravity continuation: converge at $\logg+0.5$ (then $+1.0$) and restart from it\\ \textit{79}};
+\node[box, below=of gc] (cr) {Collapse retry: radius update relaxed by 0.1 instead of 0.3 (only after a collapse)};
+\node[box, below=of cr] (gr) {$g_{\rm rad}$-cap retry: $0.95\,g$ at all depths};
+\node[opt, below=of gr] (pp) {Plane-parallel fallback\\ (opt-in; not used for the grids)};
+% ---- column 3: grid-campaign ladder
+\node[head, right=0.3cm of h2] (h3) {(c) Grid-campaign ladder};
+\node[box, below=0.25cm of h3] (c1) {Radius relaxation 0.1, 60 iterations\\ \textit{10}};
+\node[box, below=of c1] (c2) {Anderson mixing, $m{=}4$, 60 iterations\\ \textit{60}};
+\node[box, below=of c2] (c3) {Damped Newton step ($\times0.5$), 100 iterations\\ \textit{7}};
+\node[box, below=of c3] (c4) {Other starts: emulator v2 or converged neighbour; $\teff$ continuation\\ \textit{2}};
+\node[box, below=of c4] (c5) {Higher mass (1.5--5\,$M_\odot$), then mass continuation back to $1\,M_\odot$\\ \textit{{\upshape\marcs} holes: 844 needed it; 85 stay above $1\,M_\odot$}};
+% arrows
+\foreach \a/\b in {start/a1, a1/gc, gc/cr, cr/gr, c1/c2, c2/c3, c3/c4, c4/c5} \draw[arr] (\a) -- node[right, cnt] {fail} (\b);
+\draw[arr, dashed] (gr) -- (pp);
+\draw[arr] (gr.east) -- node[below, cnt] {fail} ++(0.45,0) |- (c1.west);
+\end{tikzpicture}
+\caption{How \gl\ converges hard models. Every step ends the sequence as soon as a model meets the convergence criteria of Section~\ref{sec:convergence}. (a) Safeguards applied in every iteration of every model (Sections~\ref{sec:numerics} and \ref{sec:difficulties}). (b) Retries made automatically by a single \texttt{giantlayers-atmos model} run. (c) The fixed retries used for the grids (Section~\ref{sec:ladder}), applied in order to models that fail (b). Italic numbers are the models of the two complete grids (cool core and extension, 108{,}909 models in their final campaigns) that first converged at that step (Table~\ref{tab:ladder}); the collapse and $g_{\rm rad}$-cap retries are counted with the step that called them. The mass step is from the \marcs-hole campaign (Section~\ref{sec:collapse}).}
+\label{fig:ladder}
+\end{figure*}
+
 \subsection{The escalation ladder}
 \label{sec:ladder}
 
-In production, each model is first attempted with the default options and an emulator start, with gravity continuation if that fails. Failures are then retried with fixed options in turn, stopping at the first that converges: under-relaxation of the radius by 0.1 (60 iterations), Anderson mixing with $m=4$ (60 iterations), and a Newton step damped by 0.5 (100 iterations). A model passes only by meeting the standard convergence criteria. Table~\ref{tab:ladder} gives the outcome for the final campaigns of the two complete grids. In both, 99.8--99.9\% of models converged at the first attempt, in a median of 6 iterations (90th percentile 9--10) and 0.165 core-hours. The order of the ladder was fixed before Anderson mixing had been tested at scale; in hindsight it should come first, since it converged almost every model that reached it at a fifteenth of the cost of radius relaxation.
+Figure~\ref{fig:ladder} summarizes how these remedies combine. In production, each model is first attempted with the default options and an emulator start, with gravity continuation if that fails. Failures are then retried with fixed options in turn, stopping at the first that converges: under-relaxation of the radius by 0.1 (60 iterations), Anderson mixing with $m=4$ (60 iterations), and a Newton step damped by 0.5 (100 iterations). A model passes only by meeting the standard convergence criteria. Table~\ref{tab:ladder} gives the outcome for the final campaigns of the two complete grids. In both, 99.8--99.9\% of models converged at the first attempt, in a median of 6 iterations (90th percentile 9--10) and 0.165 core-hours. The order of the ladder was fixed before Anderson mixing had been tested at scale; in hindsight it should come first, since it converged almost every model that reached it at a fifteenth of the cost of radius relaxation.
 
 \begin{deluxetable}{lcc}
 \tablecaption{Escalation ladder in the final grid campaigns\label{tab:ladder}}
@@ -484,8 +536,9 @@ Figure~\ref{fig:profiles} shows the differences in $T$, $\log\Pg$ and $\log\Pe$ 
 \end{figure}
 
 \begin{deluxetable}{lccccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Differences from \marcs\ by effective temperature\label{tab:rms}}
-\tablehead{\colhead{$\teff$ (K)} & \colhead{$N$} & \colhead{RMS $\Delta T$} & \colhead{Max RMS} & \colhead{$\Delta\log\Pg$} & \colhead{$\Delta T(\ltr=-5)$} \\ \colhead{} & \colhead{} & \colhead{(K)} & \colhead{(K)} & \colhead{(dex)} & \colhead{(K)}}
+\tablehead{\colhead{$\teff$} & \colhead{$N$} & \colhead{RMS} & \colhead{Max} & \colhead{$\Delta\log\Pg$} & \colhead{$\Delta T_{-5}$} \\ \colhead{(K)} & \colhead{} & \colhead{(K)} & \colhead{(K)} & \colhead{(dex)} & \colhead{(K)}}
 \startdata
 2800--3300 & 36 & 20.3 & 51.7 & $+0.022$ & $+24$ \\
 3600--4000 & 21 & 8.2 & 23.9 & $+0.008$ & $-16$ \\
@@ -493,7 +546,7 @@ Figure~\ref{fig:profiles} shows the differences in $T$, $\log\Pg$ and $\log\Pe$ 
 5500 & 11 & 10.0 & 28.5 & $+0.000$ & $-43$ \\
 All & 92 & 12.9 & 51.7 & $+0.009$ & $-16$ \\
 \enddata
-\tablecomments{Medians over the models in each group. RMS $\Delta T$ and $\Delta\log\Pg$ are over $-4\le\ltr\le0$.}
+\tablecomments{Medians over the models in each group of the RMS temperature difference (RMS), its largest value (Max), the median $\Delta\log\Pg$, both over $-4\le\ltr\le0$, and the temperature difference at $\ltr=-5$ ($\Delta T_{-5}$), all \gl\ $-$ \marcs.}
 \end{deluxetable}
 
 Deeper down, over $0\le\ltr\le2$, the median RMS difference is 27\,K. These differences arise near the top of the convection zone, where the gradient is steep and small differences in the onset of convection shift $T(\tr)$ (Figure~\ref{fig:profiles}). Three models exceed 100\,K here. The 2800\,K, $\logg=3$ model is 110--240\,K cooler than \marcs\ below $\ltr=1$. The other two are at 5500\,K and $\logg=0$, where the \marcs\ temperature jumps from about 9300 to 13{,}900\,K between $\ltr=1.8$ and 2. Both \gl\ models are smooth there (9408 and 9795\,K, and 9337 and 9679\,K, at $\ltr=1.8$ and 2) and agree with \marcs\ to within 140\,K above $\ltr=1.8$, so the large deep RMS comes from the single deepest \marcs\ point. A cap on the radiative acceleration applied at all depths, as in version 0.2.0, reproduces this \marcs\ step in the $\mh=-0.5$ model, which is why the cap is now restricted to the outer layers (Section~\ref{sec:hse}). Similar steps at the inner boundary appear in some metal-rich, low-gravity models of both grids for other reasons (Section~\ref{sec:gridfull}).
@@ -550,21 +603,22 @@ The APOGEE \marcs\ grid has 90{,}149 failed points out of 473{,}850. We attempte
 The grid was computed in stages, and the failures of each stage motivated several of the remedies of Section~\ref{sec:difficulties}. The first full run, with version 0.1.0, converged 21{,}770 models (87.2\%). Successive retries of the failures added the collapse restart, the $\chi$-response term, the $g_{\rm rad}$ cap and the mass ladder. All models computed before the fix of Section~\ref{sec:retop} with a radiative-equilibrium residual above $10^{-2}$ were then restarted with it. The last stages used version 0.2 (commit \texttt{7e484bf}). Models converged with earlier versions and not restarted have radiative-equilibrium residuals below $10^{-2}$. For them the later changes are immaterial: the $\chi$-response term changes converged structures by less than 1\,K, and the $g_{\rm rad}$ cap leaves models with $g_{\rm rad}<0.5\,g$ unchanged. Table~\ref{tab:stages} lists the stages.
 
 \begin{deluxetable}{lccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Stages of the grid calculation\label{tab:stages}}
-\tablehead{\colhead{Stage} & \colhead{Attempted} & \colhead{Converged} & \colhead{Core-hours}}
+\tablehead{\colhead{Stage} & \colhead{Tried} & \colhead{Conv.} & \colhead{Core-h}}
 \startdata
 Full run (0.1.0) & 24{,}956 & 21{,}770 & 24{,}387 \\
 Pilot reruns & 200 & 167\tablenotemark{a} & 1{,}338 \\
 Collapse restart & 2{,}934 & 1{,}012\tablenotemark{a} & 9{,}413 \\
 $\chi$-response term & 1{,}201 & 888\tablenotemark{a} & 2{,}259 \\
-Radiative-equilibrium fix & 10{,}072 & 9{,}539 & 3{,}828 \\
+RE fix (Sect.~\ref{sec:retop}) & 10{,}072 & 9{,}539 & 3{,}828 \\
 $g_{\rm rad}$ cap, mass ladder & 730 & 721 & 3{,}245 \\
 Final pass & 1{,}822\tablenotemark{b} & 1{,}754 & 4{,}320 \\
-Neighbour start, Anderson mixing & 77 & 77 & 255 \\
+Neighbour start, Anderson & 77 & 77 & 255 \\
 \enddata
 \tablenotetext{a}{Spherical models only. These stages also produced plane-parallel models through the fallback, which were later recomputed in spherical geometry.}
 \tablenotetext{b}{1{,}316 earlier models restarted with the radiative-equilibrium fix, and 506 points without a spherical model run with the mass ladder.}
-\tablecomments{The full run includes a 169-model pilot and a second pass over its failures.}
+\tablecomments{Models attempted and converged, and the cost in core-hours. The full run includes a 169-model pilot and a second pass over its failures.}
 \end{deluxetable}
 
 \paragraph{Results.}
