@@ -2,12 +2,29 @@
 
 ## Install from PyPI
 
-GiantLayers requires Python 3.9 or later. The current release is an alpha.
+GiantLayers requires Python 3.9 or later. This page covers the knot-fitting `giantlayers` command; for MARCS-like models use `giantlayers-atmos`, described in [Opacity-sampling solver](atmos.md).
 
 ```sh
-python -m pip install --pre giantlayers
+python -m pip install "giantlayers[atmos]"
+giantlayers-atmos --help
 giantlayers --help
 ```
+
+The `atmos` extra installs what the opacity-sampling solver needs (numba, scipy, pandas, h5py); `pip install giantlayers` alone is enough for the knot-fitting solver and the emulators.
+
+## A first model with the opacity-sampling solver
+
+Build the line tables once (see [Line tables](atmos.md#line-tables); about 15 minutes on four cores), then:
+
+```sh
+giantlayers-atmos model --teff 4000 --logg 1.5 --tables tables --metallicity -0.5 --alpha 0.2 --output s4000_g+1.5_m-0.5.mod
+```
+
+This computes a spherical 1 M☉ model from the packaged start-guess emulator and writes it in MARCS format. The log prints one line per iteration and ends with `converged` or `NOT converged`. See [Computing a model](atmos.md#computing-a-model) for the options, and the [command-line reference](atmos.md#command-line-reference) for all of them.
+
+## The knot-fitting solver
+
+The rest of this page uses the knot-fitting `giantlayers` command.
 
 On supported platforms, pip installs a wheel with the C transfer kernel, and GiantLayers uses it automatically. The universal wheel uses Python transfer and also installs without a compiler.
 

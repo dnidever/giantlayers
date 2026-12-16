@@ -7,9 +7,13 @@ theme:
 strict: true
 nav:
   - Overview: index.md
-  - How GiantLayers works: how-it-works.md
-  - Quickstart: quickstart.md
-  - Advanced usage: advanced.md
-  - Spherical model: spherical.md
-  - Validation: validation.md
   - Opacity-sampling solver: atmos.md
+  - Converging hard models: convergence.md
+  - Emulators: emulators.md
+  - Model grids: grids.md
+  - Knot-fitting solver:
+      - How it works: how-it-works.md
+      - Quickstart: quickstart.md
+      - Advanced usage: advanced.md
+      - Spherical model: spherical.md
+      - Validation: validation.md

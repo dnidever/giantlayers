@@ -4,7 +4,7 @@ GiantLayers is an experimental spherical LTE stellar atmosphere solver for cool 
 
 ## Install and run
 
-GiantLayers requires Python 3.9 or later. Install the alpha release from PyPI with `python -m pip install --pre giantlayers`. To install a repository checkout, use `python -m pip install .`.
+GiantLayers requires Python 3.9 or later. Install it from PyPI with `python -m pip install giantlayers`. To install a repository checkout, use `python -m pip install .`.
 
 Binary wheels use the included C transfer kernel automatically, with no compiler required to install or run the wheel. Use `--python-kernel` to select Python transfer or `--kernel PATH` for a custom shared library. On platforms without a matching binary wheel, pip can install the universal wheel and GiantLayers uses Python transfer.
 
@@ -23,7 +23,7 @@ See the [Quickstart](docs/quickstart.md) for installation and export, and [Advan
 
 ## MARCS-like opacity-sampling solver
 
-`giantlayers-atmos` (package `giantlayers.atmos`) computes MARCS-like models on the MARCS Rosseland grid. It uses opacity sampling with per-species line tables, the MARCS continuum package, spherical transfer with variable Eddington factors, Henyey convection and a Newton temperature correction. Install it with `pip install .[atmos]`. Over log τ_R −4 to 0 its models are within 12–32 K RMS of MARCS for 3500–5000 K giants. See [docs/atmos.md](docs/atmos.md).
+`giantlayers-atmos` (package `giantlayers.atmos`) computes MARCS-like models on the MARCS Rosseland grid. It uses opacity sampling with per-species line tables, the MARCS continuum package, spherical transfer with variable Eddington factors, Henyey convection and a Newton temperature correction. Install it with `pip install "giantlayers[atmos]"`. Against 92 APOGEE MARCS models at 2800–5500 K, its models agree to a median of 13 K RMS over log τ_R −4 to 0. It converged every point of a 134 865-model grid of cool giants. It ships neural-network emulators for starting structures and for complete models. See [docs/atmos.md](docs/atmos.md), [docs/convergence.md](docs/convergence.md), [docs/emulators.md](docs/emulators.md) and [docs/grids.md](docs/grids.md).
 
 ## Documentation
 
