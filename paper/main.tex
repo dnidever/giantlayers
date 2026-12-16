@@ -536,8 +536,9 @@ Figure~\ref{fig:profiles} shows the differences in $T$, $\log\Pg$ and $\log\Pe$ 
 \end{figure}
 
 \begin{deluxetable}{lccccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Differences from \marcs\ by effective temperature\label{tab:rms}}
-\tablehead{\colhead{$\teff$ (K)} & \colhead{$N$} & \colhead{RMS $\Delta T$} & \colhead{Max RMS} & \colhead{$\Delta\log\Pg$} & \colhead{$\Delta T(\ltr=-5)$} \\ \colhead{} & \colhead{} & \colhead{(K)} & \colhead{(K)} & \colhead{(dex)} & \colhead{(K)}}
+\tablehead{\colhead{$\teff$} & \colhead{$N$} & \colhead{RMS} & \colhead{Max} & \colhead{$\Delta\log\Pg$} & \colhead{$\Delta T_{-5}$} \\ \colhead{(K)} & \colhead{} & \colhead{(K)} & \colhead{(K)} & \colhead{(dex)} & \colhead{(K)}}
 \startdata
 2800--3300 & 36 & 20.3 & 51.7 & $+0.022$ & $+24$ \\
 3600--4000 & 21 & 8.2 & 23.9 & $+0.008$ & $-16$ \\
@@ -545,7 +546,7 @@ Figure~\ref{fig:profiles} shows the differences in $T$, $\log\Pg$ and $\log\Pe$ 
 5500 & 11 & 10.0 & 28.5 & $+0.000$ & $-43$ \\
 All & 92 & 12.9 & 51.7 & $+0.009$ & $-16$ \\
 \enddata
-\tablecomments{Medians over the models in each group. RMS $\Delta T$ and $\Delta\log\Pg$ are over $-4\le\ltr\le0$.}
+\tablecomments{Medians over the models in each group of the RMS temperature difference (RMS), its largest value (Max), the median $\Delta\log\Pg$, both over $-4\le\ltr\le0$, and the temperature difference at $\ltr=-5$ ($\Delta T_{-5}$), all \gl\ $-$ \marcs.}
 \end{deluxetable}
 
 Deeper down, over $0\le\ltr\le2$, the median RMS difference is 27\,K. These differences arise near the top of the convection zone, where the gradient is steep and small differences in the onset of convection shift $T(\tr)$ (Figure~\ref{fig:profiles}). Three models exceed 100\,K here. The 2800\,K, $\logg=3$ model is 110--240\,K cooler than \marcs\ below $\ltr=1$. The other two are at 5500\,K and $\logg=0$, where the \marcs\ temperature jumps from about 9300 to 13{,}900\,K between $\ltr=1.8$ and 2. Both \gl\ models are smooth there (9408 and 9795\,K, and 9337 and 9679\,K, at $\ltr=1.8$ and 2) and agree with \marcs\ to within 140\,K above $\ltr=1.8$, so the large deep RMS comes from the single deepest \marcs\ point. A cap on the radiative acceleration applied at all depths, as in version 0.2.0, reproduces this \marcs\ step in the $\mh=-0.5$ model, which is why the cap is now restricted to the outer layers (Section~\ref{sec:hse}). Similar steps at the inner boundary appear in some metal-rich, low-gravity models of both grids for other reasons (Section~\ref{sec:gridfull}).
@@ -602,21 +603,22 @@ The APOGEE \marcs\ grid has 90{,}149 failed points out of 473{,}850. We attempte
 The grid was computed in stages, and the failures of each stage motivated several of the remedies of Section~\ref{sec:difficulties}. The first full run, with version 0.1.0, converged 21{,}770 models (87.2\%). Successive retries of the failures added the collapse restart, the $\chi$-response term, the $g_{\rm rad}$ cap and the mass ladder. All models computed before the fix of Section~\ref{sec:retop} with a radiative-equilibrium residual above $10^{-2}$ were then restarted with it. The last stages used version 0.2 (commit \texttt{7e484bf}). Models converged with earlier versions and not restarted have radiative-equilibrium residuals below $10^{-2}$. For them the later changes are immaterial: the $\chi$-response term changes converged structures by less than 1\,K, and the $g_{\rm rad}$ cap leaves models with $g_{\rm rad}<0.5\,g$ unchanged. Table~\ref{tab:stages} lists the stages.
 
 \begin{deluxetable}{lccc}
+\tabletypesize{\footnotesize}
 \tablecaption{Stages of the grid calculation\label{tab:stages}}
-\tablehead{\colhead{Stage} & \colhead{Attempted} & \colhead{Converged} & \colhead{Core-hours}}
+\tablehead{\colhead{Stage} & \colhead{Tried} & \colhead{Conv.} & \colhead{Core-h}}
 \startdata
 Full run (0.1.0) & 24{,}956 & 21{,}770 & 24{,}387 \\
 Pilot reruns & 200 & 167\tablenotemark{a} & 1{,}338 \\
 Collapse restart & 2{,}934 & 1{,}012\tablenotemark{a} & 9{,}413 \\
 $\chi$-response term & 1{,}201 & 888\tablenotemark{a} & 2{,}259 \\
-Radiative-equilibrium fix & 10{,}072 & 9{,}539 & 3{,}828 \\
+RE fix (Sect.~\ref{sec:retop}) & 10{,}072 & 9{,}539 & 3{,}828 \\
 $g_{\rm rad}$ cap, mass ladder & 730 & 721 & 3{,}245 \\
 Final pass & 1{,}822\tablenotemark{b} & 1{,}754 & 4{,}320 \\
-Neighbour start, Anderson mixing & 77 & 77 & 255 \\
+Neighbour start, Anderson & 77 & 77 & 255 \\
 \enddata
 \tablenotetext{a}{Spherical models only. These stages also produced plane-parallel models through the fallback, which were later recomputed in spherical geometry.}
 \tablenotetext{b}{1{,}316 earlier models restarted with the radiative-equilibrium fix, and 506 points without a spherical model run with the mass ladder.}
-\tablecomments{The full run includes a 169-model pilot and a second pass over its failures.}
+\tablecomments{Models attempted and converged, and the cost in core-hours. The full run includes a 169-model pilot and a second pass over its failures.}
 \end{deluxetable}
 
 \paragraph{Results.}
